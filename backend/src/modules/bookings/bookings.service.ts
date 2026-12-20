@@ -126,18 +126,30 @@ export class BookingsService {
       throw new NotFoundException('Service not found');
     }
 
-    // Calculate total
+    const eventDate = new Date(createDto.eventDate);
+
+    const isAvailable = await this.availabilityService.checkAvailability(
+      createDto.serviceId,
+      eventDate,
+      createDto.startTime,
+      createDto.endTime,
+    );
+
+    if (!isAvailable) {
+      throw new BadRequestException('Selected date/time is not available');
+    }
+
     const subtotal = Number(service.basePrice);
-    const total = subtotal - (createDto.discount || 0);
+    const total = createDto.total != null ? Number(createDto.total) : subtotal;
 
     // Create booking (SaaS - internal)
     const booking = this.bookingRepository.create({
       bookingNumber: this.generateBookingNumber(),
       serviceId: createDto.serviceId,
       packageId: createDto.packageId,
-      clientId: createDto.clientId || null as unknown as string,
+      clientId: createDto.clientId || null,
       providerId,
-      eventDate: new Date(createDto.eventDate),
+      eventDate,
       startTime: createDto.startTime,
       endTime: createDto.endTime,
       guestCount: createDto.guestCount,
@@ -148,8 +160,9 @@ export class BookingsService {
       source: BookingSource.SAAS,
       status: BookingStatus.CONFIRMED,
       subtotal,
-      discount: createDto.discount || 0,
+      discount: 0,
       total,
+      depositAmount: createDto.depositAmount,
     });
 
     return this.bookingRepository.save(booking);

@@ -242,11 +242,12 @@ export default function ProviderDashboard() {
                 <Column
                   field="client.firstName"
                   header="Client"
-                  body={(row) => (
-                    <span className="font-medium">
-                      {row.client?.firstName} {row.client?.lastName}
-                    </span>
-                  )}
+                  body={(row) => {
+                    const name = row.client
+                      ? `${row.client.firstName ?? ''} ${row.client.lastName ?? ''}`.trim()
+                      : row.clientName?.trim() || '';
+                    return <span className="font-medium">{name || 'Guest'}</span>;
+                  }}
                 />
                 <Column field="service.name" header="Service" />
                 <Column

@@ -54,6 +54,12 @@ export class CreateBookingDto {
   @IsOptional()
   discount?: number;
 
+  @ApiPropertyOptional({ description: 'Final total override (manual bookings only)' })
+  @IsNumber()
+  @Min(0)
+  @IsOptional()
+  total?: number;
+
   @ApiPropertyOptional()
   @IsNumber()
   @Min(0)

@@ -26,7 +26,7 @@ export declare class Booking {
     bookingNumber: string;
     serviceId: string;
     packageId: string;
-    clientId: string;
+    clientId: string | null;
     providerId: string;
     eventDate: Date;
     startTime: string;
@@ -51,7 +51,7 @@ export declare class Booking {
     updatedAt: Date;
     service: Service;
     package: ServicePackage;
-    client: User;
+    client: User | null;
     provider: ProviderProfile;
     payments: Payment[];
     review: Review;

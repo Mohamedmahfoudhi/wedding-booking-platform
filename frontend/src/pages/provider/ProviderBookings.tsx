@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { DataTable } from 'primereact/datatable';
 import { Column } from 'primereact/column';
@@ -7,11 +7,61 @@ import { Tag } from 'primereact/tag';
 import { Toast } from 'primereact/toast';
 import { Dialog } from 'primereact/dialog';
 import { TabView, TabPanel } from 'primereact/tabview';
+import { InputText } from 'primereact/inputtext';
 import { InputTextarea } from 'primereact/inputtextarea';
+import { InputNumber } from 'primereact/inputnumber';
+import { Dropdown } from 'primereact/dropdown';
+import { Calendar } from 'primereact/calendar';
 import { Skeleton } from 'primereact/skeleton';
 import { ConfirmDialog, confirmDialog } from 'primereact/confirmdialog';
-import { providerBookingsApi } from '../../api/client';
-import { Booking, BookingStatus } from '../../types';
+import { providerBookingsApi, providerServicesApi } from '../../api/client';
+import { Booking, BookingStatus, Service, ServicePackage } from '../../types';
+
+interface ManualBookingForm {
+  serviceId: string;
+  packageId: string | null;
+  clientName: string;
+  clientEmail: string;
+  clientPhone: string;
+  eventDate: Date | null;
+  startTime: string;
+  endTime: string;
+  guestCount: number | null;
+  total: number | null;
+  depositAmount: number | null;
+  notes: string;
+}
+
+const emptyForm: ManualBookingForm = {
+  serviceId: '',
+  packageId: null,
+  clientName: '',
+  clientEmail: '',
+  clientPhone: '',
+  eventDate: null,
+  startTime: '',
+  endTime: '',
+  guestCount: null,
+  total: null,
+  depositAmount: null,
+  notes: '',
+};
+
+const timeToString = (date: Date | null) => {
+  if (!date) return '';
+  const h = String(date.getHours()).padStart(2, '0');
+  const m = String(date.getMinutes()).padStart(2, '0');
+  return `${h}:${m}`;
+};
+
+const stringToTime = (value: string): Date | null => {
+  if (!value) return null;
+  const [h, m] = value.split(':').map(Number);
+  if (Number.isNaN(h) || Number.isNaN(m)) return null;
+  const d = new Date();
+  d.setHours(h, m, 0, 0);
+  return d;
+};
 
 type Severity = 'success' | 'info' | 'warning' | 'danger' | null;
 
@@ -25,9 +75,14 @@ export default function ProviderBookings() {
   const [rejectReason, setRejectReason] = useState('');
   const [rejectDialogVisible, setRejectDialogVisible] = useState(false);
   const [processing, setProcessing] = useState(false);
+  const [services, setServices] = useState<Service[]>([]);
+  const [createVisible, setCreateVisible] = useState(false);
+  const [createForm, setCreateForm] = useState<ManualBookingForm>(emptyForm);
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     loadBookings();
+    loadServices();
   }, []);
 
   useEffect(() => {
@@ -54,6 +109,89 @@ export default function ProviderBookings() {
       });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadServices = async () => {
+    try {
+      const response = await providerServicesApi.getAll(1, 100);
+      setServices(response.data.data?.services || []);
+    } catch (error) {
+      console.error('Failed to load services', error);
+    }
+  };
+
+  const openCreateDialog = () => {
+    setCreateForm(emptyForm);
+    setCreateVisible(true);
+  };
+
+  const selectedService = useMemo(
+    () => services.find((s) => s.id === createForm.serviceId) || null,
+    [services, createForm.serviceId],
+  );
+
+  useEffect(() => {
+    if (selectedService && createForm.total == null) {
+      setCreateForm((f) => ({ ...f, total: Number(selectedService.basePrice) }));
+    }
+  }, [selectedService]);
+
+  const packageOptions = useMemo(
+    () =>
+      (selectedService?.packages || []).map((p: ServicePackage) => ({
+        label: `${p.name} — ${Number(p.price).toLocaleString()} TND`,
+        value: p.id,
+      })),
+    [selectedService],
+  );
+
+  const handleCreate = async () => {
+    if (!createForm.serviceId) {
+      toast.current?.show({ severity: 'warn', summary: 'Service required', detail: 'Pick a service for this booking' });
+      return;
+    }
+    if (!createForm.eventDate) {
+      toast.current?.show({ severity: 'warn', summary: 'Date required', detail: 'Pick the event date' });
+      return;
+    }
+    if (!createForm.clientName.trim()) {
+      toast.current?.show({ severity: 'warn', summary: 'Client name required', detail: 'Enter the client name' });
+      return;
+    }
+
+    setCreating(true);
+    try {
+      const payload: Record<string, unknown> = {
+        serviceId: createForm.serviceId,
+        eventDate: createForm.eventDate.toISOString().slice(0, 10),
+        clientName: createForm.clientName.trim(),
+      };
+      if (createForm.packageId) payload.packageId = createForm.packageId;
+      if (createForm.clientEmail.trim()) payload.clientEmail = createForm.clientEmail.trim();
+      if (createForm.clientPhone.trim()) payload.clientPhone = createForm.clientPhone.trim();
+      if (createForm.startTime) payload.startTime = createForm.startTime;
+      if (createForm.endTime) payload.endTime = createForm.endTime;
+      if (createForm.guestCount != null) payload.guestCount = createForm.guestCount;
+      if (createForm.total != null) payload.total = createForm.total;
+      if (createForm.depositAmount != null) payload.depositAmount = createForm.depositAmount;
+      if (createForm.notes.trim()) payload.notes = createForm.notes.trim();
+
+      await providerBookingsApi.create(payload);
+      toast.current?.show({
+        severity: 'success',
+        summary: 'Booking created',
+        detail: 'The booking has been added to your calendar',
+      });
+      setCreateVisible(false);
+      loadBookings();
+    } catch (error: unknown) {
+      const message =
+        (error as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Failed to create booking';
+      toast.current?.show({ severity: 'error', summary: 'Error', detail: message });
+    } finally {
+      setCreating(false);
     }
   };
 
@@ -156,19 +294,26 @@ export default function ProviderBookings() {
     completed: filterBookings(BookingStatus.COMPLETED).length,
   };
 
-  const clientTemplate = (rowData: Booking) => (
-    <div className="booking-service-cell">
-      <div className="conversation-avatar" style={{ width: 36, height: 36, fontSize: '0.85rem' }}>
-        {rowData.client?.firstName?.charAt(0) || 'U'}
+  const clientTemplate = (rowData: Booking) => {
+    const name = rowData.client
+      ? `${rowData.client.firstName ?? ''} ${rowData.client.lastName ?? ''}`.trim()
+      : rowData.clientName?.trim() || '';
+    const contact = rowData.client?.email || rowData.clientEmail || rowData.clientPhone || '';
+    const initial = (name || 'U').charAt(0).toUpperCase();
+    return (
+      <div className="booking-service-cell">
+        <div className="conversation-avatar" style={{ width: 36, height: 36, fontSize: '0.85rem' }}>
+          {initial}
+        </div>
+        <div className="booking-service-info">
+          <span className="booking-service-name" style={{ cursor: 'default' }}>
+            {name || 'Guest'}
+          </span>
+          <span className="booking-service-meta">{contact}</span>
+        </div>
       </div>
-      <div className="booking-service-info">
-        <span className="booking-service-name" style={{ cursor: 'default' }}>
-          {rowData.client?.firstName} {rowData.client?.lastName}
-        </span>
-        <span className="booking-service-meta">{rowData.client?.email}</span>
-      </div>
-    </div>
-  );
+    );
+  };
 
   const actionsTemplate = (rowData: Booking) => (
     <div className="flex gap-2">
@@ -272,7 +417,14 @@ export default function ProviderBookings() {
       <Toast ref={toast} />
       <ConfirmDialog />
 
-      <h2 className="text-2xl font-bold mb-4">Bookings</h2>
+      <div className="flex align-items-center justify-content-between mb-4">
+        <h2 className="text-2xl font-bold m-0">Bookings</h2>
+        <Button
+          label="New booking"
+          icon="pi pi-plus"
+          onClick={openCreateDialog}
+        />
+      </div>
 
       <div className="dashboard-panel">
         <TabView>
@@ -325,6 +477,209 @@ export default function ProviderBookings() {
         )}
       </Dialog>
 
+      {/* Create Booking Dialog */}
+      <Dialog
+        header="New booking"
+        visible={createVisible}
+        onHide={() => setCreateVisible(false)}
+        style={{ width: '640px' }}
+        className="booking-dialog"
+        footer={
+          <div className="flex justify-content-end gap-2">
+            <Button
+              label="Cancel"
+              className="p-button-text"
+              onClick={() => setCreateVisible(false)}
+            />
+            <Button
+              label="Create booking"
+              icon="pi pi-check"
+              onClick={handleCreate}
+              loading={creating}
+            />
+          </div>
+        }
+      >
+        <div className="grid formgrid" style={{ padding: '1.25rem 1.5rem 0.25rem', margin: 0 }}>
+          <div className="col-12">
+            <div className="field">
+              <label className="services-form-label">Service *</label>
+              <Dropdown
+                value={createForm.serviceId}
+                onChange={(e) =>
+                  setCreateForm((f) => ({ ...f, serviceId: e.value, packageId: null }))
+                }
+                options={services.map((s) => ({ label: s.name, value: s.id }))}
+                placeholder="Select a service"
+                className="w-full"
+                filter
+              />
+            </div>
+          </div>
+
+          {packageOptions.length > 0 && (
+            <div className="col-12">
+              <div className="field">
+                <label className="services-form-label">Package (optional)</label>
+                <Dropdown
+                  value={createForm.packageId}
+                  onChange={(e) => setCreateForm((f) => ({ ...f, packageId: e.value }))}
+                  options={packageOptions}
+                  placeholder="No add-on"
+                  className="w-full"
+                  showClear
+                />
+              </div>
+            </div>
+          )}
+
+          <div className="col-12 md:col-6">
+            <div className="field">
+              <label className="services-form-label">Client name *</label>
+              <InputText
+                value={createForm.clientName}
+                onChange={(e) =>
+                  setCreateForm((f) => ({ ...f, clientName: e.target.value }))
+                }
+                placeholder="e.g., Sarah Ben Ali"
+                className="w-full"
+              />
+            </div>
+          </div>
+          <div className="col-12 md:col-6">
+            <div className="field">
+              <label className="services-form-label">Client phone</label>
+              <InputText
+                value={createForm.clientPhone}
+                onChange={(e) =>
+                  setCreateForm((f) => ({ ...f, clientPhone: e.target.value }))
+                }
+                placeholder="+216 ..."
+                className="w-full"
+              />
+            </div>
+          </div>
+          <div className="col-12">
+            <div className="field">
+              <label className="services-form-label">Client email</label>
+              <InputText
+                value={createForm.clientEmail}
+                onChange={(e) =>
+                  setCreateForm((f) => ({ ...f, clientEmail: e.target.value }))
+                }
+                placeholder="client@example.com"
+                className="w-full"
+              />
+            </div>
+          </div>
+
+          <div className="col-12 md:col-6">
+            <div className="field">
+              <label className="services-form-label">Event date *</label>
+              <Calendar
+                value={createForm.eventDate}
+                onChange={(e) =>
+                  setCreateForm((f) => ({ ...f, eventDate: (e.value as Date) || null }))
+                }
+                dateFormat="dd/mm/yy"
+                showIcon
+                minDate={new Date()}
+                className="w-full"
+              />
+            </div>
+          </div>
+          <div className="col-6 md:col-3">
+            <div className="field">
+              <label className="services-form-label">Start time</label>
+              <Calendar
+                value={stringToTime(createForm.startTime)}
+                onChange={(e) =>
+                  setCreateForm((f) => ({ ...f, startTime: timeToString((e.value as Date) || null) }))
+                }
+                timeOnly
+                hourFormat="24"
+                className="w-full"
+              />
+            </div>
+          </div>
+          <div className="col-6 md:col-3">
+            <div className="field">
+              <label className="services-form-label">End time</label>
+              <Calendar
+                value={stringToTime(createForm.endTime)}
+                onChange={(e) =>
+                  setCreateForm((f) => ({ ...f, endTime: timeToString((e.value as Date) || null) }))
+                }
+                timeOnly
+                hourFormat="24"
+                className="w-full"
+              />
+            </div>
+          </div>
+
+          <div className="col-12 md:col-4">
+            <div className="field">
+              <label className="services-form-label">Guests</label>
+              <InputNumber
+                value={createForm.guestCount}
+                onValueChange={(e) =>
+                  setCreateForm((f) => ({ ...f, guestCount: e.value ?? null }))
+                }
+                min={1}
+                className="w-full"
+              />
+            </div>
+          </div>
+          <div className="col-12 md:col-4">
+            <div className="field">
+              <label className="services-form-label">Total price (TND)</label>
+              <InputNumber
+                value={createForm.total}
+                onValueChange={(e) =>
+                  setCreateForm((f) => ({ ...f, total: e.value ?? null }))
+                }
+                min={0}
+                mode="decimal"
+                className="w-full"
+                placeholder={
+                  selectedService
+                    ? `Base: ${Number(selectedService.basePrice).toLocaleString()}`
+                    : undefined
+                }
+              />
+            </div>
+          </div>
+          <div className="col-12 md:col-4">
+            <div className="field">
+              <label className="services-form-label">Deposit (TND)</label>
+              <InputNumber
+                value={createForm.depositAmount}
+                onValueChange={(e) =>
+                  setCreateForm((f) => ({ ...f, depositAmount: e.value ?? null }))
+                }
+                min={0}
+                className="w-full"
+              />
+            </div>
+          </div>
+
+          <div className="col-12">
+            <div className="field">
+              <label className="services-form-label">Notes</label>
+              <InputTextarea
+                value={createForm.notes}
+                onChange={(e) =>
+                  setCreateForm((f) => ({ ...f, notes: e.target.value }))
+                }
+                rows={3}
+                className="w-full"
+                placeholder="Internal notes about this booking..."
+              />
+            </div>
+          </div>
+        </div>
+      </Dialog>
+
       {/* Reject Dialog */}
       <Dialog
         header="Reject booking"
@@ -375,18 +730,25 @@ function ProviderBookingDetails({
   const discount = Number(booking.discount ?? 0);
   const deposit = Number(booking.depositAmount ?? 0);
 
+  const displayName = booking.client
+    ? `${booking.client.firstName ?? ''} ${booking.client.lastName ?? ''}`.trim()
+    : booking.clientName?.trim() || '';
+  const displayEmail = booking.client?.email || booking.clientEmail || '';
+  const displayPhone = booking.client?.phone || booking.clientPhone || '';
+  const initial = (displayName || 'U').charAt(0).toUpperCase();
+
   return (
     <div>
       <div className="booking-dialog-hero">
         <div className="conversation-avatar" style={{ width: 72, height: 72, fontSize: '1.75rem' }}>
-          {booking.client?.firstName?.charAt(0) || 'U'}
+          {initial}
         </div>
         <div className="booking-dialog-hero-info">
           {booking.bookingNumber && (
             <span className="booking-dialog-hero-number">#{booking.bookingNumber}</span>
           )}
           <h3 className="booking-dialog-hero-title">
-            {booking.client?.firstName} {booking.client?.lastName}
+            {displayName || 'Guest'}
           </h3>
           <p className="booking-dialog-hero-sub">{booking.service?.name}</p>
         </div>
@@ -406,7 +768,7 @@ function ProviderBookingDetails({
               <div>
                 <span className="booking-dialog-info-label">Email</span>
                 <p className="booking-dialog-info-value" style={{ wordBreak: 'break-all', fontSize: '0.8125rem' }}>
-                  {booking.client?.email || '—'}
+                  {displayEmail || '—'}
                 </p>
               </div>
             </div>
@@ -414,7 +776,7 @@ function ProviderBookingDetails({
               <div className="booking-dialog-info-icon"><i className="pi pi-phone" /></div>
               <div>
                 <span className="booking-dialog-info-label">Phone</span>
-                <p className="booking-dialog-info-value">{booking.client?.phone || '—'}</p>
+                <p className="booking-dialog-info-value">{displayPhone || '—'}</p>
               </div>
             </div>
           </div>

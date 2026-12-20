@@ -50,8 +50,8 @@ export class Booking {
   @Column({ name: 'package_id', nullable: true })
   packageId: string;
 
-  @Column({ name: 'client_id' })
-  clientId: string;
+  @Column({ name: 'client_id', nullable: true })
+  clientId: string | null;
 
   @Column({ name: 'provider_id' })
   providerId: string;
@@ -142,9 +142,9 @@ export class Booking {
   @JoinColumn({ name: 'package_id' })
   package: ServicePackage;
 
-  @ManyToOne(() => User, (user) => user.bookings)
+  @ManyToOne(() => User, (user) => user.bookings, { nullable: true })
   @JoinColumn({ name: 'client_id' })
-  client: User;
+  client: User | null;
 
   @ManyToOne(() => ProviderProfile, (provider) => provider.bookings)
   @JoinColumn({ name: 'provider_id' })
