@@ -41,7 +41,7 @@ export default function ProviderReviews() {
 
   const loadServices = async () => {
     try {
-      const response = await providerServicesApi.getAll();
+      const response = await providerServicesApi.getAll(1, 100);
       setServices(response.data.data?.services || []);
     } catch (error) {
       console.error('Failed to load services', error);
@@ -315,8 +315,8 @@ export default function ProviderReviews() {
             </div>
 
             <div className="field">
-              <label className="block font-medium mb-2">Your response</label>
-              <InputTextarea
+              <label htmlFor="your-response" className="block font-medium mb-2">Your response</label>
+              <InputTextarea id="your-response"
                 value={responseText}
                 onChange={(e) => setResponseText(e.target.value)}
                 rows={4}

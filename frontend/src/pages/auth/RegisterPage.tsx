@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { InputText } from 'primereact/inputtext';
 import { Password } from 'primereact/password';
 import { Button } from 'primereact/button';
@@ -11,16 +11,20 @@ import { Checkbox } from 'primereact/checkbox';
 import { Divider } from 'primereact/divider';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { register } from '../../store/slices/authSlice';
+import { useBrandTheme } from '../../hooks/useBrandTheme';
 import { UserRole } from '../../types';
+import { t } from '../../i18n';
 
 const roleOptions = [
-  { label: 'I want to book services (Client)', value: UserRole.CLIENT },
-  { label: 'I want to offer services (Provider)', value: UserRole.PROVIDER },
+  { label: t('I want to book services (Client)'), value: UserRole.CLIENT },
+  { label: t('I want to offer services (Provider)'), value: UserRole.PROVIDER },
 ];
 
 export default function RegisterPage() {
+  useBrandTheme();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const toast = useRef<Toast>(null);
 
@@ -40,21 +44,27 @@ export default function RegisterPage() {
     termsAccepted: false,
   });
 
+  // Couples who signed up in the middle of a booking go back to it.
+  const fromState = location.state as { from?: { pathname?: string; search?: string } } | null;
+  const from = fromState?.from?.pathname ? `${fromState.from.pathname}${fromState.from.search ?? ''}` : '/';
+
   useEffect(() => {
     if (isAuthenticated && user) {
-      if (user.role === UserRole.PROVIDER) {
+      if (user.role === UserRole.ADMIN) {
+        navigate('/admin');
+      } else if (user.role === UserRole.PROVIDER) {
         navigate('/provider');
       } else {
-        navigate('/');
+        navigate(from);
       }
     }
-  }, [isAuthenticated, user, navigate]);
+  }, [isAuthenticated, user, navigate, from]);
 
   useEffect(() => {
     if (error) {
       toast.current?.show({
         severity: 'error',
-        summary: 'Registration Failed',
+        summary: t('Registration Failed'),
         detail: error,
         life: 5000,
       });
@@ -69,8 +79,8 @@ export default function RegisterPage() {
     if (!formData.firstName || !formData.lastName || !formData.email || !formData.password) {
       toast.current?.show({
         severity: 'warn',
-        summary: 'Validation Error',
-        detail: 'Please fill in all required fields',
+        summary: t('Validation Error'),
+        detail: t('Please fill in all required fields'),
       });
       return false;
     }
@@ -78,8 +88,8 @@ export default function RegisterPage() {
     if (formData.password !== formData.confirmPassword) {
       toast.current?.show({
         severity: 'warn',
-        summary: 'Validation Error',
-        detail: 'Passwords do not match',
+        summary: t('Validation Error'),
+        detail: t('Passwords do not match'),
       });
       return false;
     }
@@ -87,8 +97,8 @@ export default function RegisterPage() {
     if (formData.password.length < 8) {
       toast.current?.show({
         severity: 'warn',
-        summary: 'Validation Error',
-        detail: 'Password must be at least 8 characters',
+        summary: t('Validation Error'),
+        detail: t('Password must be at least 8 characters'),
       });
       return false;
     }
@@ -96,8 +106,8 @@ export default function RegisterPage() {
     if (formData.role === UserRole.PROVIDER && !formData.businessName) {
       toast.current?.show({
         severity: 'warn',
-        summary: 'Validation Error',
-        detail: 'Business name is required for providers',
+        summary: t('Validation Error'),
+        detail: t('Business name is required for providers'),
       });
       return false;
     }
@@ -105,8 +115,8 @@ export default function RegisterPage() {
     if (!formData.termsAccepted) {
       toast.current?.show({
         severity: 'warn',
-        summary: 'Validation Error',
-        detail: 'Please accept the terms and conditions',
+        summary: t('Validation Error'),
+        detail: t('Please accept the terms and conditions'),
       });
       return false;
     }
@@ -136,16 +146,16 @@ export default function RegisterPage() {
     dispatch(register(registerData));
   };
 
-  const passwordHeader = <div className="font-bold mb-3">Pick a password</div>;
+  const passwordHeader = <div className="font-bold mb-3">{t('Pick a password')}</div>;
   const passwordFooter = (
     <>
       <Divider />
-      <p className="mt-2 text-sm">Requirements:</p>
+      <p className="mt-2 text-sm">{t('Requirements:')}</p>
       <ul className="pl-2 ml-2 mt-0 line-height-3 text-sm">
-        <li>At least one lowercase</li>
-        <li>At least one uppercase</li>
-        <li>At least one numeric</li>
-        <li>Minimum 8 characters</li>
+        <li>{t('At least one lowercase')}</li>
+        <li>{t('At least one uppercase')}</li>
+        <li>{t('At least one numeric')}</li>
+        <li>{t('Minimum 8 characters')}</li>
       </ul>
     </>
   );
@@ -159,18 +169,18 @@ export default function RegisterPage() {
           <Link to="/" className="no-underline">
             <div className="flex align-items-center justify-content-center gap-2 mb-3">
               <i className="pi pi-heart-fill text-primary text-3xl" />
-              <span className="text-2xl font-bold text-primary">WeddingBook</span>
+              <span className="text-2xl font-bold text-primary">{t('WeddingBook')}</span>
             </div>
           </Link>
-          <h2 className="text-2xl font-bold mb-2">Create an Account</h2>
-          <p className="text-color-secondary">Join our wedding marketplace</p>
+          <h2 className="text-2xl font-bold mb-2">{t('Create an Account')}</h2>
+          <p className="text-color-secondary">{t('Join our wedding marketplace')}</p>
         </div>
 
         <form onSubmit={handleSubmit}>
           {/* Account Type */}
           <div className="field mb-4">
-            <label className="block font-medium mb-2">I want to...</label>
-            <Dropdown
+            <label htmlFor="i-want-to" className="block font-medium mb-2">{t('I want to...')}</label>
+            <Dropdown inputId="i-want-to"
               value={formData.role}
               onChange={(e) => handleChange('role', e.value)}
               options={roleOptions}
@@ -185,13 +195,13 @@ export default function RegisterPage() {
             <div className="col-12 md:col-6">
               <div className="field mb-4">
                 <label htmlFor="firstName" className="block font-medium mb-2">
-                  First Name *
+                  {t('First Name *')}
                 </label>
                 <InputText
                   id="firstName"
                   value={formData.firstName}
                   onChange={(e) => handleChange('firstName', e.target.value)}
-                  placeholder="First name"
+                  placeholder={t('First name')}
                   className="w-full"
                 />
               </div>
@@ -199,13 +209,13 @@ export default function RegisterPage() {
             <div className="col-12 md:col-6">
               <div className="field mb-4">
                 <label htmlFor="lastName" className="block font-medium mb-2">
-                  Last Name *
+                  {t('Last Name *')}
                 </label>
                 <InputText
                   id="lastName"
                   value={formData.lastName}
                   onChange={(e) => handleChange('lastName', e.target.value)}
-                  placeholder="Last name"
+                  placeholder={t('Last name')}
                   className="w-full"
                 />
               </div>
@@ -214,28 +224,28 @@ export default function RegisterPage() {
 
           <div className="field mb-4">
             <label htmlFor="email" className="block font-medium mb-2">
-              Email *
+              {t('Email *')}
             </label>
             <InputText
               id="email"
               type="email"
               value={formData.email}
               onChange={(e) => handleChange('email', e.target.value)}
-              placeholder="Enter your email"
+              placeholder={t('Enter your email')}
               className="w-full"
             />
           </div>
 
           <div className="field mb-4">
             <label htmlFor="phone" className="block font-medium mb-2">
-              Phone Number
+              {t('Phone Number')}
             </label>
             <InputText
               id="phone"
               type="tel"
               value={formData.phone}
               onChange={(e) => handleChange('phone', e.target.value)}
-              placeholder="+216 XX XXX XXX"
+              placeholder={t('+216 XX XXX XXX')}
               className="w-full"
             />
           </div>
@@ -244,30 +254,30 @@ export default function RegisterPage() {
           {formData.role === UserRole.PROVIDER && (
             <>
               <Divider />
-              <h4 className="mt-0 mb-4">Business Information</h4>
+              <h4 className="mt-0 mb-4">{t('Business Information')}</h4>
 
               <div className="field mb-4">
                 <label htmlFor="businessName" className="block font-medium mb-2">
-                  Business Name *
+                  {t('Business Name *')}
                 </label>
                 <InputText
                   id="businessName"
                   value={formData.businessName}
                   onChange={(e) => handleChange('businessName', e.target.value)}
-                  placeholder="Your business name"
+                  placeholder={t('Your business name')}
                   className="w-full"
                 />
               </div>
 
               <div className="field mb-4">
                 <label htmlFor="businessDescription" className="block font-medium mb-2">
-                  Business Description
+                  {t('Business Description')}
                 </label>
                 <InputTextarea
                   id="businessDescription"
                   value={formData.businessDescription}
                   onChange={(e) => handleChange('businessDescription', e.target.value)}
-                  placeholder="Tell customers about your services..."
+                  placeholder={t('Tell customers about your services...')}
                   rows={3}
                   className="w-full"
                 />
@@ -280,13 +290,13 @@ export default function RegisterPage() {
           {/* Password */}
           <div className="field mb-4">
             <label htmlFor="password" className="block font-medium mb-2">
-              Password *
+              {t('Password *')}
             </label>
             <Password
               id="password"
               value={formData.password}
               onChange={(e) => handleChange('password', e.target.value)}
-              placeholder="Create a password"
+              placeholder={t('Create a password')}
               className="w-full"
               inputClassName="w-full"
               toggleMask
@@ -299,13 +309,13 @@ export default function RegisterPage() {
 
           <div className="field mb-4">
             <label htmlFor="confirmPassword" className="block font-medium mb-2">
-              Confirm Password *
+              {t('Confirm Password *')}
             </label>
             <Password
               id="confirmPassword"
               value={formData.confirmPassword}
               onChange={(e) => handleChange('confirmPassword', e.target.value)}
-              placeholder="Confirm your password"
+              placeholder={t('Confirm your password')}
               className="w-full"
               inputClassName="w-full"
               toggleMask
@@ -323,20 +333,20 @@ export default function RegisterPage() {
               onChange={(e) => handleChange('termsAccepted', e.checked)}
             />
             <label htmlFor="terms" className="ml-2 text-sm">
-              I agree to the{' '}
+              {t('I agree to the')}{' '}
               <Link to="/terms" className="text-primary">
-                Terms of Service
+                {t('Terms of Service')}
               </Link>{' '}
-              and{' '}
+              {t('and')}{' '}
               <Link to="/privacy" className="text-primary">
-                Privacy Policy
+                {t('Privacy Policy')}
               </Link>
             </label>
           </div>
 
           <Button
             type="submit"
-            label="Create Account"
+            label={t('Create Account')}
             icon="pi pi-user-plus"
             className="w-full mb-4"
             loading={loading}
@@ -344,9 +354,9 @@ export default function RegisterPage() {
         </form>
 
         <div className="text-center">
-          <span className="text-color-secondary">Already have an account? </span>
-          <Link to="/login" className="text-primary font-medium no-underline">
-            Sign in
+          <span className="text-color-secondary">{t('Already have an account?')} </span>
+          <Link to="/login" state={location.state} className="text-primary font-medium no-underline">
+            {t('Sign in')}
           </Link>
         </div>
       </Card>

@@ -1,4 +1,5 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
+import type { RecordPaymentInput } from '../types';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
 
@@ -75,20 +76,21 @@ export const authApi = {
     api.post('/auth/reset-password', { token, password }),
   verifyEmail: (token: string) =>
     api.post('/auth/verify-email', { token }),
+  resendVerification: () => api.post('/auth/resend-verification'),
 };
 
 // Categories API
 export const categoriesApi = {
   getAll: () => api.get('/categories'),
   getBySlug: (slug: string) => api.get(`/categories/${slug}`),
-  create: (data: Record<string, unknown>) => api.post('/categories', data),
-  update: (id: string, data: Record<string, unknown>) => api.patch(`/categories/${id}`, data),
+  create: (data: object) => api.post('/categories', data),
+  update: (id: string, data: object) => api.patch(`/categories/${id}`, data),
   delete: (id: string) => api.delete(`/categories/${id}`),
 };
 
 // Services API
 export const servicesApi = {
-  search: (params: Record<string, unknown>) => api.get('/services', { params }),
+  search: (params: object) => api.get('/services', { params }),
   getFeatured: (limit = 8) => api.get('/services/featured', { params: { limit } }),
   getById: (id: string) => api.get(`/services/${id}`),
   getReviews: (serviceId: string, page = 1, limit = 10) =>
@@ -125,6 +127,7 @@ export const bookingsApi = {
   create: (data: Record<string, unknown>) => api.post('/bookings', data),
   getMyBookings: (page = 1, limit = 10, status?: string) =>
     api.get('/bookings', { params: { page, limit, status } }),
+  getMyStats: () => api.get('/bookings/stats'),
   getById: (id: string) => api.get(`/bookings/${id}`),
   cancel: (id: string, reason?: string) =>
     api.post(`/bookings/${id}/cancel`, { reason }),
@@ -132,10 +135,24 @@ export const bookingsApi = {
 
 // Provider Bookings API
 export const providerBookingsApi = {
-  getAll: (page = 1, limit = 10, status?: string) =>
-    api.get('/provider/bookings', { params: { page, limit, status } }),
+  getAll: (page = 1, limit = 10, status?: string, search?: string) =>
+    api.get('/provider/bookings', {
+      params: { page, limit, status, search: search?.trim() || undefined },
+    }),
+  cancel: (id: string, reason?: string) =>
+    api.post(`/provider/bookings/${id}/cancel`, { reason }),
+  getPayments: (id: string) => api.get(`/provider/bookings/${id}/payments`),
+  recordPayment: (id: string, data: RecordPaymentInput) =>
+    api.post(`/provider/bookings/${id}/payments`, data),
+  getPaymentReceipt: (id: string, paymentId: string) =>
+    api.get(`/provider/bookings/${id}/payments/${paymentId}`),
+  removePayment: (id: string, paymentId: string) =>
+    api.delete(`/provider/bookings/${id}/payments/${paymentId}`),
   getById: (id: string) => api.get(`/provider/bookings/${id}`),
   getStats: () => api.get('/provider/bookings/stats'),
+  getInbox: () => api.get('/provider/bookings/inbox'),
+  getClients: (search?: string) =>
+    api.get('/provider/bookings/clients', { params: { search: search?.trim() || undefined } }),
   getCalendar: (start: string, end: string) =>
     api.get('/provider/bookings/calendar', { params: { start, end } }),
   create: (data: Record<string, unknown>) => api.post('/provider/bookings', data),
@@ -224,7 +241,7 @@ export const providerStripeApi = {
 export const usersApi = {
   updateProfile: (data: Record<string, unknown>) => api.patch('/users/profile', data),
   changePassword: (data: { currentPassword: string; newPassword: string }) =>
-    api.post('/users/change-password', data),
+    api.patch('/users/password', data),
   getProfile: () => api.get('/users/profile'),
 };
 
@@ -255,6 +272,14 @@ export const availabilityApi = {
     api.get(`/services/${serviceId}/availability/blocked-dates`, {
       params: { start, end },
     }),
+  // Provider-wide: weekly hours of all my services, and the whole calendar in one call
+  getProviderSchedules: () => api.get('/provider/availability/schedule'),
+  setProviderSchedule: (
+    schedule: { dayOfWeek: number; startTime: string; endTime: string; isAvailable: boolean }[],
+    serviceIds?: string[],
+  ) => api.put('/provider/availability/schedule', { schedule, serviceIds }),
+  getProviderCalendar: (start: string, end: string) =>
+    api.get('/provider/availability/calendar', { params: { start, end } }),
   // Provider-only endpoints (require auth + PROVIDER role)
   setWeeklySchedule: (
     serviceId: string,
@@ -321,8 +346,14 @@ export const adminApi = {
   deleteUser: (id: string) => api.delete(`/admin/users/${id}`),
   getProviders: (page = 1, limit = 10, verified?: boolean, search?: string) =>
     api.get('/admin/providers', { params: { page, limit, verified, search } }),
-  verifyProvider: (id: string, verified: boolean) =>
-    api.patch(`/admin/providers/${id}/verify`, { verified }),
+  verifyProvider: (
+    id: string,
+    verified: boolean,
+    checklist?: { identity: boolean; businessRegistration: boolean; portfolio: boolean; phone: boolean },
+    note?: string,
+  ) => api.patch(`/admin/providers/${id}/verify`, { verified, checklist, note }),
+  getAuditLog: (page = 1, limit = 30, targetId?: string) =>
+    api.get('/admin/audit-log', { params: { page, limit, targetId } }),
   featureProvider: (id: string, featured: boolean) =>
     api.patch(`/admin/providers/${id}/feature`, { featured }),
   getServices: (params: { page?: number; limit?: number; status?: string; category?: string; search?: string }) =>
@@ -334,9 +365,37 @@ export const adminApi = {
     api.patch(`/admin/services/${id}/feature`, { featured }),
   toggleFeatured: (id: string) => api.patch(`/admin/services/${id}/toggle-featured`),
   deleteService: (id: string) => api.delete(`/admin/services/${id}`),
-  getReviews: (page = 1, limit = 10) =>
-    api.get('/admin/reviews', { params: { page, limit } }),
+  getReviews: (
+    page = 1,
+    limit = 10,
+    filters: { visibility?: 'visible' | 'hidden'; maxRating?: number } = {},
+  ) => api.get('/admin/reviews', { params: { page, limit, ...filters } }),
+  sendReviewReminders: () => api.post('/admin/jobs/review-reminders'),
   toggleReviewVisibility: (id: string) =>
     api.patch(`/admin/reviews/${id}/visibility`),
   deleteReview: (id: string) => api.delete(`/admin/reviews/${id}`),
+};
+
+// Billing: vendor plans and featured placements (paid offline, confirmed by an admin)
+export const billingApi = {
+  getOverview: () => api.get('/provider/billing'),
+  requestSubscription: (planCode: string, months: number) =>
+    api.post('/provider/billing/subscription', { planCode, months }),
+  requestFeatured: (serviceId: string, startsOn: string, weeks: number) =>
+    api.post('/provider/billing/featured', { serviceId, startsOn, weeks }),
+  cancelInvoice: (id: string) => api.post(`/provider/billing/invoices/${id}/cancel`),
+};
+
+export const adminBillingApi = {
+  getSummary: () => api.get('/admin/billing/summary'),
+  getPlans: () => api.get('/admin/billing/plans'),
+  updatePlan: (code: string, data: Record<string, unknown>) =>
+    api.patch(`/admin/billing/plans/${code}`, data),
+  getSettings: () => api.get('/admin/billing/settings'),
+  updateSettings: (data: Record<string, unknown>) => api.patch('/admin/billing/settings', data),
+  getInvoices: (status?: string, page = 1, limit = 20) =>
+    api.get('/admin/billing/invoices', { params: { status: status || undefined, page, limit } }),
+  markPaid: (id: string, data: { method: string; reference?: string; paidAt?: string }) =>
+    api.post(`/admin/billing/invoices/${id}/mark-paid`, data),
+  cancelInvoice: (id: string) => api.post(`/admin/billing/invoices/${id}/cancel`),
 };

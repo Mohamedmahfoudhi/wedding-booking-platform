@@ -1,12 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from 'primereact/button';
-import { Rating } from 'primereact/rating';
 import { Toast } from 'primereact/toast';
 import { Skeleton } from 'primereact/skeleton';
 import { ConfirmDialog, confirmDialog } from 'primereact/confirmdialog';
 import { favoritesApi } from '../../api/client';
+import ServiceCard from '../../components/common/ServiceCard';
 import { Service } from '../../types';
+import { t } from '../../i18n';
 
 export default function ClientFavorites() {
   const toast = useRef<Toast>(null);
@@ -27,8 +28,8 @@ export default function ClientFavorites() {
       console.error('Failed to load favorites', error);
       toast.current?.show({
         severity: 'error',
-        summary: 'Error',
-        detail: 'Failed to load favorites',
+        summary: t('Error'),
+        detail: t('Failed to load favorites'),
       });
     } finally {
       setLoading(false);
@@ -37,8 +38,8 @@ export default function ClientFavorites() {
 
   const handleRemoveFavorite = (service: Service) => {
     confirmDialog({
-      message: `Remove "${service.name}" from favorites?`,
-      header: 'Remove favorite',
+      message: t('Remove "{{name}}" from favorites?', { name: service.name }),
+      header: t('Remove favorite'),
       icon: 'pi pi-heart',
       acceptClassName: 'p-button-danger',
       accept: async () => {
@@ -47,14 +48,14 @@ export default function ClientFavorites() {
           setFavorites((prev) => prev.filter((f) => f.id !== service.id));
           toast.current?.show({
             severity: 'info',
-            summary: 'Removed',
-            detail: 'Service removed from favorites',
+            summary: t('Removed'),
+            detail: t('Service removed from favorites'),
           });
         } catch {
           toast.current?.show({
             severity: 'error',
-            summary: 'Error',
-            detail: 'Failed to remove from favorites',
+            summary: t('Error'),
+            detail: t('Failed to remove from favorites'),
           });
         }
       },
@@ -90,12 +91,12 @@ export default function ClientFavorites() {
 
       <div className="dashboard-hero dashboard-hero--compact">
         <div className="container">
-          <p className="dashboard-hero-greeting">Account</p>
-          <h1 className="dashboard-hero-title">My Favorites</h1>
+          <p className="dashboard-hero-greeting">{t('Account')}</p>
+          <h1 className="dashboard-hero-title">{t('My Favorites')}</h1>
           <div className="dashboard-hero-row">
             <span className="dashboard-hero-chip">
               <i className="pi pi-heart-fill" />
-              {favorites.length} saved
+              {t('{{count}} saved', { count: favorites.length })}
             </span>
           </div>
         </div>
@@ -109,11 +110,11 @@ export default function ClientFavorites() {
                 <i className="pi pi-heart" />
               </div>
               <h3 style={{ margin: '0 0 0.5rem 0', color: 'var(--text-color)' }}>
-                No favorites yet
+                {t('No favorites yet')}
               </h3>
-              <p>Start saving services you love to find them easily later.</p>
+              <p>{t('Start saving services you love to find them easily later.')}</p>
               <Link to="/search">
-                <Button label="Browse services" icon="pi pi-search" />
+                <Button label={t('Browse services')} icon="pi pi-search" />
               </Link>
             </div>
           </div>
@@ -125,48 +126,12 @@ export default function ClientFavorites() {
                   <Button
                     icon="pi pi-heart-fill"
                     className="favorite-remove-btn p-button-rounded p-button-danger"
-                    tooltip="Remove from favorites"
+                    tooltip={t('Remove from favorites')}
                     tooltipOptions={{ position: 'left' }}
                     onClick={() => handleRemoveFavorite(service)}
-                  />
-                  <Link to={`/services/${service.id}`} className="provider-service-card">
-                    <div
-                      className="provider-service-image"
-                      style={
-                        service.images?.[0]?.url
-                          ? { backgroundImage: `url(${service.images[0].url})` }
-                          : undefined
-                      }
-                    >
-                      {!service.images?.[0]?.url && (
-                        <div className="provider-service-image-empty">
-                          <i className="pi pi-image" />
-                        </div>
-                      )}
-                    </div>
-                    <div className="provider-service-body">
-                      {service.category?.name && (
-                        <span className="provider-service-chip">
-                          {service.category.name}
-                        </span>
-                      )}
-                      <h4 className="provider-service-name">{service.name}</h4>
-                      <div className="provider-service-footer">
-                        <span className="provider-service-rating">
-                          <Rating
-                            value={Number(service.avgRating) || 0}
-                            readOnly
-                            cancel={false}
-                            stars={5}
-                          />
-                          ({service.reviewCount || 0})
-                        </span>
-                        <span className="provider-service-price">
-                          {Number(service.basePrice ?? 0).toLocaleString()} TND
-                        </span>
-                      </div>
-                    </div>
-                  </Link>
+        aria-label={t('Remove from favorites')}
+      />
+                  <ServiceCard service={service} />
                 </div>
               </div>
             ))}

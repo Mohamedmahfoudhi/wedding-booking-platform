@@ -9,7 +9,9 @@ import { FileUpload, FileUploadHandlerEvent } from 'primereact/fileupload';
 import { Toast } from 'primereact/toast';
 import { Skeleton } from 'primereact/skeleton';
 import { providerServicesApi, categoriesApi, uploadApi } from '../../api/client';
-import { Category, ServicePackage } from '../../types';
+import { formatTND } from '../../utils/format';
+import { Category, PriceType, ServicePackage } from '../../types';
+import { PRICE_TYPE_OPTIONS, priceLabel } from '../../utils/pricing';
 
 const locations = [
   { label: 'Tunis', value: 'Tunis' },
@@ -27,6 +29,10 @@ interface FormData {
   description: string;
   categoryId: string;
   basePrice: number;
+  priceType: PriceType;
+  durationMinutes: number | null;
+  capacityMin: number | null;
+  capacityMax: number | null;
   location: string;
   images: { id?: string; url: string; publicId?: string }[];
   packages: ServicePackage[];
@@ -49,6 +55,10 @@ export default function ProviderServiceForm() {
     description: '',
     categoryId: '',
     basePrice: 0,
+    priceType: PriceType.FIXED,
+    durationMinutes: null,
+    capacityMin: null,
+    capacityMax: null,
     location: '',
     images: [],
     packages: [],
@@ -78,7 +88,11 @@ export default function ProviderServiceForm() {
         name: service.name || '',
         description: service.description || '',
         categoryId: service.category?.id || '',
-        basePrice: service.basePrice || 0,
+        basePrice: Number(service.basePrice) || 0,
+        priceType: service.priceType || PriceType.FIXED,
+        durationMinutes: service.durationMinutes ?? null,
+        capacityMin: service.capacityMin ?? null,
+        capacityMax: service.capacityMax ?? null,
         location: service.location || '',
         images: service.images || [],
         packages: service.packages || [],
@@ -162,7 +176,8 @@ export default function ProviderServiceForm() {
   };
 
   const validateForm = () => {
-    if (!formData.name || !formData.description || !formData.categoryId || !formData.basePrice || !formData.location) {
+    const priceMissing = formData.priceType !== PriceType.CUSTOM && !formData.basePrice;
+    if (!formData.name || !formData.description || !formData.categoryId || priceMissing || !formData.location) {
       toast.current?.show({
         severity: 'warn',
         summary: 'Validation Error',
@@ -185,12 +200,15 @@ export default function ProviderServiceForm() {
           ...(img.publicId ? { publicId: img.publicId } : {}),
         })),
         packages: formData.packages
-          .filter((pkg) => pkg.name && pkg.price > 0)
+          .filter((pkg) => pkg.name && Number(pkg.price) > 0)
           .map((pkg) => ({
+            // Existing packages keep their id so bookings that use them stay linked
+            ...(pkg.id && !String(pkg.id).startsWith('temp-') ? { id: pkg.id } : {}),
             name: pkg.name,
             description: pkg.description,
-            price: pkg.price,
+            price: Number(pkg.price),
           })),
+        basePrice: Number(formData.basePrice) || 0,
       };
 
       if (isEdit) {
@@ -231,7 +249,7 @@ export default function ProviderServiceForm() {
       !!formData.description,
       !!formData.categoryId,
       !!formData.location,
-      formData.basePrice > 0,
+      formData.basePrice > 0 || formData.priceType === PriceType.CUSTOM,
       formData.images.length > 0,
     ];
     const done = checks.filter(Boolean).length;
@@ -385,8 +403,25 @@ export default function ProviderServiceForm() {
           <div className="services-form-card">
             {sectionHeader('pi pi-tag', 'Pricing', 'Set the base price for your service.')}
             <div className="field">
+              <label htmlFor="priceType" className="services-form-label">How you charge</label>
+              <Dropdown
+                inputId="priceType"
+                value={formData.priceType}
+                options={PRICE_TYPE_OPTIONS}
+                onChange={(e) => handleChange('priceType', e.value)}
+                className="w-full"
+              />
+            </div>
+            <div className="field">
               <label htmlFor="basePrice" className="services-form-label">
-                Base Price (TND) {REQUIRED}
+                {formData.priceType === PriceType.HOURLY
+                  ? 'Price per hour (TND)'
+                  : formData.priceType === PriceType.DAILY
+                    ? 'Price per day (TND)'
+                    : formData.priceType === PriceType.CUSTOM
+                      ? 'Starting price (TND, optional)'
+                      : 'Base Price (TND)'}{' '}
+                {formData.priceType !== PriceType.CUSTOM && REQUIRED}
               </label>
               <InputNumber
                 id="basePrice"
@@ -399,9 +434,51 @@ export default function ProviderServiceForm() {
                 placeholder="0"
               />
               <small className="services-form-help">
-                Customers will see this as your starting price. Add packages below for upgrade options.
+                Couples see: <strong>{priceLabel(formData)}</strong>. Add packages below for upgrade options.
               </small>
             </div>
+            <div className="grid formgrid">
+              <div className="col-12 md:col-4 field">
+                <label htmlFor="capacityMin" className="services-form-label">Minimum guests</label>
+                <InputNumber
+                  inputId="capacityMin"
+                  value={formData.capacityMin}
+                  onValueChange={(e) => handleChange('capacityMin', e.value ?? null)}
+                  min={1}
+                  className="w-full"
+                  placeholder="No minimum"
+                />
+              </div>
+              <div className="col-12 md:col-4 field">
+                <label htmlFor="capacityMax" className="services-form-label">Maximum guests</label>
+                <InputNumber
+                  inputId="capacityMax"
+                  value={formData.capacityMax}
+                  onValueChange={(e) => handleChange('capacityMax', e.value ?? null)}
+                  min={1}
+                  className="w-full"
+                  placeholder="No maximum"
+                />
+              </div>
+              <div className="col-12 md:col-4 field">
+                <label htmlFor="duration" className="services-form-label">Duration (hours)</label>
+                <InputNumber
+                  inputId="duration"
+                  value={formData.durationMinutes != null ? formData.durationMinutes / 60 : null}
+                  onValueChange={(e) =>
+                    handleChange('durationMinutes', e.value != null ? Math.round(e.value * 60) : null)
+                  }
+                  min={0.5}
+                  max={72}
+                  maxFractionDigits={1}
+                  className="w-full"
+                  placeholder="Not set"
+                />
+              </div>
+            </div>
+            <small className="services-form-help">
+              Capacity lets couples filter by guest count; leave it empty if it doesn't apply to your service.
+            </small>
           </div>
 
           {/* Images */}
@@ -494,8 +571,8 @@ export default function ProviderServiceForm() {
                     <div className="grid">
                       <div className="col-12 md:col-7">
                         <div className="field">
-                          <label className="services-form-label">Package Name</label>
-                          <InputText
+                          <label htmlFor={`package-name-${index}`} className="services-form-label">Package Name</label>
+                          <InputText id={`package-name-${index}`}
                             value={pkg.name}
                             onChange={(e) => handleUpdatePackage(index, 'name', e.target.value)}
                             placeholder="e.g., Premium Package"
@@ -505,8 +582,8 @@ export default function ProviderServiceForm() {
                       </div>
                       <div className="col-12 md:col-5">
                         <div className="field">
-                          <label className="services-form-label">Price (TND)</label>
-                          <InputNumber
+                          <label htmlFor={`package-price-${index}`} className="services-form-label">Price (TND)</label>
+                          <InputNumber inputId={`package-price-${index}`}
                             value={pkg.price}
                             onValueChange={(e) => handleUpdatePackage(index, 'price', e.value)}
                             mode="currency"
@@ -518,8 +595,8 @@ export default function ProviderServiceForm() {
                       </div>
                       <div className="col-12">
                         <div className="field">
-                          <label className="services-form-label">Description</label>
-                          <InputTextarea
+                          <label htmlFor={`package-description-${index}`} className="services-form-label">Description</label>
+                          <InputTextarea id={`package-description-${index}`}
                             value={pkg.description}
                             onChange={(e) => handleUpdatePackage(index, 'description', e.target.value)}
                             placeholder="What's included in this package?"
@@ -580,7 +657,7 @@ export default function ProviderServiceForm() {
                 <div className="services-form-preview-price">
                   <span>Starting at</span>
                   <strong>
-                    {formData.basePrice > 0 ? `${formData.basePrice.toLocaleString()} TND` : '—'}
+                    {formData.basePrice > 0 ? formatTND(formData.basePrice) : '—'}
                   </strong>
                 </div>
               </div>

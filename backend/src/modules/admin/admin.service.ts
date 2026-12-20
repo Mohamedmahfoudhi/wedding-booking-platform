@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Between } from 'typeorm';
 import { User, UserRole } from '../../database/entities/user.entity';
@@ -8,6 +8,11 @@ import { Booking, BookingStatus } from '../../database/entities/booking.entity';
 import { Payment, PaymentStatus } from '../../database/entities/payment.entity';
 import { Review } from '../../database/entities/review.entity';
 import { Category } from '../../database/entities/category.entity';
+import { InvoiceStatus, VendorInvoice } from '../../database/entities/vendor-invoice.entity';
+import { AdminAuditLog } from '../../database/entities/admin-audit-log.entity';
+import { NotificationType } from '../../database/entities/notification.entity';
+import { NotificationsService } from '../notifications/notifications.service';
+import { recalculateRatings } from '../reviews/rating-aggregates';
 
 @Injectable()
 export class AdminService {
@@ -26,6 +31,11 @@ export class AdminService {
     private readonly reviewRepository: Repository<Review>,
     @InjectRepository(Category)
     private readonly categoryRepository: Repository<Category>,
+    private readonly notificationsService: NotificationsService,
+    @InjectRepository(VendorInvoice)
+    private readonly invoiceRepository: Repository<VendorInvoice>,
+    @InjectRepository(AdminAuditLog)
+    private readonly auditRepository: Repository<AdminAuditLog>,
   ) {}
 
   async getDashboardStats(): Promise<{
@@ -37,6 +47,8 @@ export class AdminService {
     pendingProviders: number;
     totalRevenue: number;
     monthlyRevenue: number;
+    pendingInvoices: number;
+    lowRatingReviews: number;
   }> {
     const now = new Date();
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -57,7 +69,12 @@ export class AdminService {
       this.serviceRepository.count({ where: { status: ServiceStatus.APPROVED } }),
       this.bookingRepository.count(),
       this.serviceRepository.count({ where: { status: ServiceStatus.PENDING } }),
-      this.providerRepository.count({ where: { isVerified: false } }),
+      // Unverified providers that have at least one service (the ones worth checking)
+      this.providerRepository
+        .createQueryBuilder('provider')
+        .where('provider.isVerified = false')
+        .andWhere('EXISTS (SELECT 1 FROM services s WHERE s.provider_id = provider.id)')
+        .getCount(),
       this.paymentRepository
         .createQueryBuilder('payment')
         .select('SUM(payment.amount)', 'total')
@@ -74,7 +91,20 @@ export class AdminService {
         .getRawOne(),
     ]);
 
+    const thirtyDaysAgo = new Date(now.getTime() - 30 * 86_400_000);
+    const [pendingInvoices, lowRatingReviews] = await Promise.all([
+      this.invoiceRepository.count({ where: { status: InvoiceStatus.PENDING } }),
+      this.reviewRepository
+        .createQueryBuilder('review')
+        .where('review.rating <= 2')
+        .andWhere('review.isVisible = true')
+        .andWhere('review.createdAt >= :since', { since: thirtyDaysAgo })
+        .getCount(),
+    ]);
+
     return {
+      pendingInvoices,
+      lowRatingReviews,
       totalUsers,
       totalProviders,
       totalServices,
@@ -111,6 +141,16 @@ export class AdminService {
     }
 
     return results;
+  }
+
+  async getAuditLog(page: number, limit: number, targetId?: string) {
+    const [entries, total] = await this.auditRepository.findAndCount({
+      where: targetId ? { targetId } : {},
+      order: { createdAt: 'DESC' },
+      skip: (page - 1) * limit,
+      take: limit,
+    });
+    return { entries, total };
   }
 
   // Users management
@@ -186,14 +226,42 @@ export class AdminService {
     return { providers, total };
   }
 
-  async verifyProvider(id: string, verified: boolean): Promise<ProviderProfile> {
+  async verifyProvider(
+    id: string,
+    verified: boolean,
+    checklist?: Record<string, boolean>,
+    note?: string,
+  ): Promise<ProviderProfile> {
     const provider = await this.providerRepository.findOne({ where: { id } });
     if (!provider) {
       throw new NotFoundException('Provider not found');
     }
 
+    // The Verified badge means these four things were checked.
+    const REQUIRED = ['identity', 'businessRegistration', 'portfolio', 'phone'];
+    if (verified && !REQUIRED.every((key) => checklist?.[key] === true)) {
+      throw new BadRequestException(
+        'Check identity, business registration, portfolio and phone before verifying',
+      );
+    }
+    if (checklist) provider.verificationChecklist = checklist;
+    if (note !== undefined) provider.verificationNote = note.trim() || null;
+
+    const wasVerified = provider.isVerified;
     provider.isVerified = verified;
-    return this.providerRepository.save(provider);
+    const saved = await this.providerRepository.save(provider);
+
+    if (verified && !wasVerified) {
+      await this.notificationsService.create(
+        provider.userId,
+        NotificationType.PROVIDER_VERIFIED,
+        'Profile Verified',
+        'Your business is verified: the Verified badge now shows on your profile and services',
+        { providerId: provider.id },
+      );
+    }
+
+    return saved;
   }
 
   async featureProvider(id: string, featured: boolean): Promise<ProviderProfile> {
@@ -243,25 +311,51 @@ export class AdminService {
   }
 
   async approveService(id: string): Promise<Service> {
-    const service = await this.serviceRepository.findOne({ where: { id } });
+    const service = await this.serviceRepository.findOne({
+      where: { id },
+      relations: ['provider'],
+    });
     if (!service) {
       throw new NotFoundException('Service not found');
     }
 
     service.status = ServiceStatus.APPROVED;
     service.rejectionReason = '';
-    return this.serviceRepository.save(service);
+    const saved = await this.serviceRepository.save(service);
+
+    await this.notificationsService.create(
+      service.provider.userId,
+      NotificationType.SERVICE_APPROVED,
+      'Service Approved',
+      `"${service.name}" is approved and now visible on the marketplace`,
+      { serviceId: service.id },
+    );
+
+    return saved;
   }
 
   async rejectService(id: string, reason: string): Promise<Service> {
-    const service = await this.serviceRepository.findOne({ where: { id } });
+    const service = await this.serviceRepository.findOne({
+      where: { id },
+      relations: ['provider'],
+    });
     if (!service) {
       throw new NotFoundException('Service not found');
     }
 
     service.status = ServiceStatus.REJECTED;
     service.rejectionReason = reason;
-    return this.serviceRepository.save(service);
+    const saved = await this.serviceRepository.save(service);
+
+    await this.notificationsService.create(
+      service.provider.userId,
+      NotificationType.SERVICE_REJECTED,
+      'Service Needs Changes',
+      `"${service.name}" was not approved: ${reason}`,
+      { serviceId: service.id, reason },
+    );
+
+    return saved;
   }
 
   async featureService(id: string, featured: boolean): Promise<Service> {
@@ -296,13 +390,26 @@ export class AdminService {
   async getReviews(
     page = 1,
     limit = 10,
+    filters: { visibility?: 'visible' | 'hidden'; maxRating?: number } = {},
   ): Promise<{ reviews: Review[]; total: number }> {
-    const [reviews, total] = await this.reviewRepository.findAndCount({
-      relations: ['client', 'service'],
-      skip: (page - 1) * limit,
-      take: limit,
-      order: { createdAt: 'DESC' },
-    });
+    const query = this.reviewRepository
+      .createQueryBuilder('review')
+      .leftJoinAndSelect('review.client', 'client')
+      .leftJoinAndSelect('review.service', 'service')
+      .leftJoinAndSelect('service.provider', 'provider');
+
+    if (filters.visibility) {
+      query.andWhere('review.isVisible = :visible', { visible: filters.visibility === 'visible' });
+    }
+    if (filters.maxRating) {
+      query.andWhere('review.rating <= :maxRating', { maxRating: filters.maxRating });
+    }
+
+    const [reviews, total] = await query
+      .orderBy('review.createdAt', 'DESC')
+      .skip((page - 1) * limit)
+      .take(limit)
+      .getManyAndCount();
 
     return { reviews, total };
   }
@@ -314,10 +421,17 @@ export class AdminService {
     }
 
     review.isVisible = !review.isVisible;
-    return this.reviewRepository.save(review);
+    const saved = await this.reviewRepository.save(review);
+    await recalculateRatings(this.reviewRepository.manager, review.serviceId);
+    return saved;
   }
 
   async deleteReview(id: string): Promise<void> {
-    await this.reviewRepository.delete(id);
+    const review = await this.reviewRepository.findOne({ where: { id } });
+    if (!review) {
+      throw new NotFoundException('Review not found');
+    }
+    await this.reviewRepository.remove(review);
+    await recalculateRatings(this.reviewRepository.manager, review.serviceId);
   }
 }

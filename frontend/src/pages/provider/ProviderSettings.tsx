@@ -1,6 +1,14 @@
 import { useState, useEffect, useRef } from 'react';
 import { Card } from 'primereact/card';
 import { InputText } from 'primereact/inputtext';
+import { InputNumber } from 'primereact/inputnumber';
+import { Dropdown } from 'primereact/dropdown';
+import { GOVERNORATES } from '../../utils/places';
+import {
+  CANCELLATION_POLICY_OPTIONS,
+  CancellationPolicy,
+  cancellationPolicy,
+} from '../../utils/policies';
 import { InputTextarea } from 'primereact/inputtextarea';
 import { Button } from 'primereact/button';
 import { FileUpload, FileUploadHandlerEvent } from 'primereact/fileupload';
@@ -22,6 +30,12 @@ interface ProfileData {
   address: string;
   city: string;
   logo: string;
+  coverImage: string;
+  governorate: string;
+  instagram: string;
+  facebook: string;
+  maxEventsPerDay: number | null;
+  cancellationPolicy: CancellationPolicy;
 }
 
 interface AccountData {
@@ -48,6 +62,12 @@ export default function ProviderSettings() {
     address: '',
     city: '',
     logo: '',
+    coverImage: '',
+    governorate: '',
+    instagram: '',
+    facebook: '',
+    maxEventsPerDay: null,
+    cancellationPolicy: 'moderate',
   });
 
   const [accountData, setAccountData] = useState<AccountData>({
@@ -84,6 +104,12 @@ export default function ProviderSettings() {
         address: profile.address || '',
         city: profile.city || '',
         logo: profile.logo || '',
+        coverImage: profile.coverImage || '',
+        governorate: profile.governorate || '',
+        instagram: profile.instagram || '',
+        facebook: profile.facebook || '',
+        maxEventsPerDay: profile.maxEventsPerDay ?? null,
+        cancellationPolicy: (profile.cancellationPolicy as CancellationPolicy) || 'moderate',
       });
 
       setAccountData({
@@ -277,12 +303,43 @@ export default function ProviderSettings() {
                   chooseLabel="Upload Logo"
                   auto
                 />
+
+                <p className="font-medium mt-4 mb-2">Cover photo</p>
+                {profileData.coverImage ? (
+                  <img
+                    src={profileData.coverImage}
+                    alt="Profile cover"
+                    className="w-full border-round mb-2"
+                    style={{ aspectRatio: '3 / 1', objectFit: 'cover' }}
+                  />
+                ) : (
+                  <p className="text-sm text-color-secondary mt-0">
+                    A wide photo of your work, shown at the top of your public profile.
+                  </p>
+                )}
+                <FileUpload
+                  mode="basic"
+                  accept="image/*"
+                  maxFileSize={4000000}
+                  customUpload
+                  uploadHandler={async (event: FileUploadHandlerEvent) => {
+                    try {
+                      const response = await uploadApi.upload(event.files[0]);
+                      setProfileData((prev) => ({ ...prev, coverImage: response.data.data?.url ?? response.data.url }));
+                      toast.current?.show({ severity: 'success', summary: 'Cover uploaded', detail: 'Save your profile to publish it.' });
+                    } catch {
+                      toast.current?.show({ severity: 'error', summary: 'Error', detail: 'Failed to upload the cover photo' });
+                    }
+                  }}
+                  chooseLabel={profileData.coverImage ? 'Change cover' : 'Upload cover'}
+                  auto
+                />
               </div>
 
               <div className="col-12 md:col-8">
                 <div className="field mb-4">
-                  <label className="block font-medium mb-2">Business Name</label>
-                  <InputText
+                  <label htmlFor="business-name" className="block font-medium mb-2">Business Name</label>
+                  <InputText id="business-name"
                     value={profileData.businessName}
                     onChange={(e) => handleProfileChange('businessName', e.target.value)}
                     className="w-full"
@@ -290,8 +347,8 @@ export default function ProviderSettings() {
                 </div>
 
                 <div className="field mb-4">
-                  <label className="block font-medium mb-2">Description</label>
-                  <InputTextarea
+                  <label htmlFor="description" className="block font-medium mb-2">Description</label>
+                  <InputTextarea id="description"
                     value={profileData.description}
                     onChange={(e) => handleProfileChange('description', e.target.value)}
                     rows={4}
@@ -302,8 +359,8 @@ export default function ProviderSettings() {
                 <div className="grid">
                   <div className="col-12 md:col-6">
                     <div className="field mb-4">
-                      <label className="block font-medium mb-2">Phone</label>
-                      <InputText
+                      <label htmlFor="phone" className="block font-medium mb-2">Phone</label>
+                      <InputText id="phone"
                         value={profileData.phone}
                         onChange={(e) => handleProfileChange('phone', e.target.value)}
                         className="w-full"
@@ -312,8 +369,8 @@ export default function ProviderSettings() {
                   </div>
                   <div className="col-12 md:col-6">
                     <div className="field mb-4">
-                      <label className="block font-medium mb-2">Website</label>
-                      <InputText
+                      <label htmlFor="website" className="block font-medium mb-2">Website</label>
+                      <InputText id="website"
                         value={profileData.website}
                         onChange={(e) => handleProfileChange('website', e.target.value)}
                         className="w-full"
@@ -324,8 +381,8 @@ export default function ProviderSettings() {
                 </div>
 
                 <div className="field mb-4">
-                  <label className="block font-medium mb-2">Address</label>
-                  <InputText
+                  <label htmlFor="address" className="block font-medium mb-2">Address</label>
+                  <InputText id="address"
                     value={profileData.address}
                     onChange={(e) => handleProfileChange('address', e.target.value)}
                     className="w-full"
@@ -333,12 +390,90 @@ export default function ProviderSettings() {
                 </div>
 
                 <div className="field mb-4">
-                  <label className="block font-medium mb-2">City</label>
-                  <InputText
+                  <label htmlFor="city" className="block font-medium mb-2">City</label>
+                  <InputText id="city"
                     value={profileData.city}
                     onChange={(e) => handleProfileChange('city', e.target.value)}
                     className="w-full"
                   />
+                </div>
+
+                <div className="field mb-4">
+                  <label htmlFor="governorate" className="block font-medium mb-2">Governorate</label>
+                  <Dropdown
+                    inputId="governorate"
+                    value={profileData.governorate}
+                    options={GOVERNORATES}
+                    onChange={(e) => setProfileData((prev) => ({ ...prev, governorate: e.value }))}
+                    placeholder="Choose a governorate"
+                    filter
+                    showClear
+                    className="w-full"
+                  />
+                </div>
+
+                <div className="grid">
+                  <div className="col-12 md:col-6 field mb-4">
+                    <label htmlFor="instagram" className="block font-medium mb-2">Instagram</label>
+                    <InputText
+                      id="instagram"
+                      value={profileData.instagram}
+                      onChange={(e) => setProfileData((prev) => ({ ...prev, instagram: e.target.value }))}
+                      placeholder="@yourstudio"
+                      className="w-full"
+                    />
+                  </div>
+                  <div className="col-12 md:col-6 field mb-4">
+                    <label htmlFor="facebook" className="block font-medium mb-2">Facebook</label>
+                    <InputText
+                      id="facebook"
+                      value={profileData.facebook}
+                      onChange={(e) => setProfileData((prev) => ({ ...prev, facebook: e.target.value }))}
+                      placeholder="facebook.com/yourpage"
+                      className="w-full"
+                    />
+                  </div>
+                </div>
+
+                <div className="field mb-4">
+                  <label htmlFor="max-events" className="block font-medium mb-2">
+                    Maximum events per day
+                  </label>
+                  <InputNumber
+                    inputId="max-events"
+                    value={profileData.maxEventsPerDay}
+                    onValueChange={(e) =>
+                      setProfileData((prev) => ({ ...prev, maxEventsPerDay: e.value ?? null }))
+                    }
+                    min={1}
+                    max={50}
+                    showButtons
+                    placeholder="No limit"
+                    className="w-full md:w-12rem"
+                    aria-describedby="max-events-help"
+                  />
+                  <small id="max-events-help" className="block text-color-secondary mt-1">
+                    Across all your services. A venue or a photographer working alone usually
+                    takes 1 event a day. Once a day is full it is closed to new requests, and
+                    other pending requests for that day are declined automatically.
+                  </small>
+                </div>
+
+                <div className="field mb-4">
+                  <label htmlFor="cancel-policy" className="block font-medium mb-2">
+                    Cancellation policy
+                  </label>
+                  <Dropdown
+                    inputId="cancel-policy"
+                    value={profileData.cancellationPolicy}
+                    options={CANCELLATION_POLICY_OPTIONS}
+                    onChange={(e) => setProfileData((prev) => ({ ...prev, cancellationPolicy: e.value }))}
+                    className="w-full md:w-16rem"
+                    aria-describedby="cancel-policy-help"
+                  />
+                  <small id="cancel-policy-help" className="block text-color-secondary mt-1">
+                    {cancellationPolicy(profileData.cancellationPolicy).summary} Couples see this before they book.
+                  </small>
                 </div>
 
                 <Button
@@ -357,8 +492,8 @@ export default function ProviderSettings() {
             <div className="grid">
               <div className="col-12 md:col-6">
                 <div className="field mb-4">
-                  <label className="block font-medium mb-2">First Name</label>
-                  <InputText
+                  <label htmlFor="first-name" className="block font-medium mb-2">First Name</label>
+                  <InputText id="first-name"
                     value={accountData.firstName}
                     onChange={(e) => handleAccountChange('firstName', e.target.value)}
                     className="w-full"
@@ -367,8 +502,8 @@ export default function ProviderSettings() {
               </div>
               <div className="col-12 md:col-6">
                 <div className="field mb-4">
-                  <label className="block font-medium mb-2">Last Name</label>
-                  <InputText
+                  <label htmlFor="last-name" className="block font-medium mb-2">Last Name</label>
+                  <InputText id="last-name"
                     value={accountData.lastName}
                     onChange={(e) => handleAccountChange('lastName', e.target.value)}
                     className="w-full"
@@ -378,8 +513,8 @@ export default function ProviderSettings() {
             </div>
 
             <div className="field mb-4">
-              <label className="block font-medium mb-2">Email</label>
-              <InputText
+              <label htmlFor="email" className="block font-medium mb-2">Email</label>
+              <InputText id="email"
                 value={accountData.email}
                 onChange={(e) => handleAccountChange('email', e.target.value)}
                 className="w-full"
@@ -400,8 +535,8 @@ export default function ProviderSettings() {
             <div className="grid">
               <div className="col-12 md:col-4">
                 <div className="field mb-4">
-                  <label className="block font-medium mb-2">Current Password</label>
-                  <Password
+                  <label htmlFor="current-password" className="block font-medium mb-2">Current Password</label>
+                  <Password inputId="current-password"
                     value={passwordData.currentPassword}
                     onChange={(e) => setPasswordData((prev) => ({ ...prev, currentPassword: e.target.value }))}
                     className="w-full"
@@ -413,8 +548,8 @@ export default function ProviderSettings() {
               </div>
               <div className="col-12 md:col-4">
                 <div className="field mb-4">
-                  <label className="block font-medium mb-2">New Password</label>
-                  <Password
+                  <label htmlFor="new-password" className="block font-medium mb-2">New Password</label>
+                  <Password inputId="new-password"
                     value={passwordData.newPassword}
                     onChange={(e) => setPasswordData((prev) => ({ ...prev, newPassword: e.target.value }))}
                     className="w-full"
@@ -425,8 +560,8 @@ export default function ProviderSettings() {
               </div>
               <div className="col-12 md:col-4">
                 <div className="field mb-4">
-                  <label className="block font-medium mb-2">Confirm Password</label>
-                  <Password
+                  <label htmlFor="confirm-password" className="block font-medium mb-2">Confirm Password</label>
+                  <Password inputId="confirm-password"
                     value={passwordData.confirmPassword}
                     onChange={(e) => setPasswordData((prev) => ({ ...prev, confirmPassword: e.target.value }))}
                     className="w-full"

@@ -1,7 +1,10 @@
 import {
+  UseInterceptors,
   Controller,
   Get,
   Post,
+  DefaultValuePipe,
+  ParseIntPipe,
   Patch,
   Delete,
   Body,
@@ -11,8 +14,12 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
+import { AdminAuditInterceptor } from '../audit/admin-audit.interceptor';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { AdminService } from './admin.service';
+import { VerifyProviderDto } from './dto/verify-provider.dto';
+import { ReviewRemindersService } from '../reviews/review-reminders.service';
+import { BookingAutomationService } from '../bookings/booking-automation.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -24,8 +31,13 @@ import { ServiceStatus } from '../../database/entities/service.entity';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(UserRole.ADMIN)
 @ApiBearerAuth()
+@UseInterceptors(AdminAuditInterceptor)
 export class AdminController {
-  constructor(private readonly adminService: AdminService) {}
+  constructor(
+    private readonly adminService: AdminService,
+    private readonly reviewRemindersService: ReviewRemindersService,
+    private readonly bookingAutomationService: BookingAutomationService,
+  ) {}
 
   @Get('dashboard/stats')
   @ApiOperation({ summary: 'Get dashboard statistics' })
@@ -129,12 +141,26 @@ export class AdminController {
   @Patch('providers/:id/verify')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Verify/unverify provider' })
-  async verifyProvider(
-    @Param('id') id: string,
-    @Body() body: { verified: boolean },
-  ) {
-    const provider = await this.adminService.verifyProvider(id, body.verified);
+  async verifyProvider(@Param('id') id: string, @Body() body: VerifyProviderDto) {
+    const provider = await this.adminService.verifyProvider(
+      id,
+      body.verified,
+      body.checklist ? { ...body.checklist } : undefined,
+      body.note,
+    );
     return { message: 'Provider updated', provider };
+  }
+
+  @Get('audit-log')
+  @ApiOperation({ summary: 'Who changed what, newest first' })
+  async getAuditLog(
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(30), ParseIntPipe) rawLimit: number,
+    @Query('targetId') targetId?: string,
+  ) {
+    const limit = Math.min(Math.max(rawLimit, 1), 100);
+    const { entries, total } = await this.adminService.getAuditLog(page, limit, targetId);
+    return { entries, meta: { page, limit, total, totalPages: Math.ceil(total / limit) } };
   }
 
   @Patch('providers/:id/feature')
@@ -229,10 +255,16 @@ export class AdminController {
   @Get('reviews')
   @ApiOperation({ summary: 'List all reviews' })
   async getReviews(
-    @Query('page') page = 1,
-    @Query('limit') limit = 10,
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(10), ParseIntPipe) rawLimit: number,
+    @Query('visibility') visibility?: 'visible' | 'hidden',
+    @Query('maxRating') maxRating?: string,
   ) {
-    const { reviews, total } = await this.adminService.getReviews(page, limit);
+    const limit = Math.min(Math.max(rawLimit, 1), 100);
+    const { reviews, total } = await this.adminService.getReviews(page, limit, {
+      visibility,
+      maxRating: maxRating ? Number(maxRating) : undefined,
+    });
 
     return {
       reviews,
@@ -251,6 +283,22 @@ export class AdminController {
   async toggleReviewVisibility(@Param('id') id: string) {
     const review = await this.adminService.toggleReviewVisibility(id);
     return { message: 'Review updated', review };
+  }
+
+  @Post('jobs/booking-automation')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Run booking automation now (runs daily at 09:00): request reminders and expiry, event reminders, auto-complete',
+  })
+  runBookingAutomation(@Body() body: { providerIds?: string[] }) {
+    return this.bookingAutomationService.run(body?.providerIds);
+  }
+
+  @Post('jobs/review-reminders')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Send review requests and completion reminders now (runs daily at 10:00)' })
+  sendReviewReminders(@Body() body: { providerIds?: string[] }) {
+    return this.reviewRemindersService.sendReminders(body?.providerIds);
   }
 
   @Delete('reviews/:id')

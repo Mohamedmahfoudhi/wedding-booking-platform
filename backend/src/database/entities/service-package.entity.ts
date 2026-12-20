@@ -34,6 +34,11 @@ export class ServicePackage {
   @Column({ name: 'display_order', default: 0 })
   displayOrder: number;
 
+  // A package removed from a service that bookings still reference is hidden
+  // (kept for history) instead of deleted.
+  @Column({ name: 'is_active', default: true })
+  isActive: boolean;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 

@@ -4,19 +4,32 @@ import {
   IsOptional,
   IsUUID,
   IsDateString,
+  IsArray,
+  ArrayUnique,
+  IsIn,
+  MaxLength,
   Min,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
+export const BOOKING_EVENT_TYPES = ['wedding', 'engagement', 'henna', 'other'] as const;
 
 export class CreateBookingDto {
   @ApiProperty()
   @IsUUID()
   serviceId: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ description: 'Deprecated: use packageIds' })
   @IsUUID()
   @IsOptional()
   packageId?: string;
+
+  @ApiPropertyOptional({ type: [String], description: 'Add-on package ids' })
+  @IsArray()
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  @IsOptional()
+  packageIds?: string[];
 
   @ApiPropertyOptional()
   @IsUUID()
@@ -43,8 +56,14 @@ export class CreateBookingDto {
   @IsOptional()
   guestCount?: number;
 
+  @ApiPropertyOptional({ enum: BOOKING_EVENT_TYPES })
+  @IsIn(BOOKING_EVENT_TYPES)
+  @IsOptional()
+  eventType?: string;
+
   @ApiPropertyOptional()
   @IsString()
+  @MaxLength(2000)
   @IsOptional()
   notes?: string;
 

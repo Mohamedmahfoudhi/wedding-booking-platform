@@ -4,10 +4,12 @@ import { Button } from 'primereact/button';
 import { InputText } from 'primereact/inputtext';
 import { Dropdown } from 'primereact/dropdown';
 import { Card } from 'primereact/card';
-import { Rating } from 'primereact/rating';
 import { Skeleton } from 'primereact/skeleton';
 import { categoriesApi, servicesApi } from '../../api/client';
+import { categoryIconClass } from '../../utils/category';
+import ServiceCard from '../../components/common/ServiceCard';
 import { Category, Service } from '../../types';
+import { t, tn } from '../../i18n';
 
 export default function HomePage() {
   const navigate = useNavigate();
@@ -51,31 +53,16 @@ export default function HomePage() {
     navigate(`/search?${params.toString()}`);
   };
 
-  const categoryIcons: Record<string, string> = {
-    'salles-des-fetes': 'pi pi-building',
-    'photographes': 'pi pi-camera',
-    'voitures-de-mariage': 'pi pi-car',
-    'notaires': 'pi pi-file',
-    'coiffeurs': 'pi pi-star',
-    'robes-costumes': 'pi pi-user',
-    'bands': 'pi pi-volume-up',
-    'decorations': 'pi pi-palette',
-    'traiteurs': 'pi pi-shopping-cart',
-    'gateaux': 'pi pi-heart',
-    'fleuristes': 'pi pi-sun',
-  };
-
   return (
     <div>
       {/* Hero Section */}
       <section className="hero-gradient py-8">
         <div className="container text-center">
           <h1 className="text-5xl font-bold text-white mb-4">
-            Plan Your Perfect Wedding
+            {t('Plan Your Perfect Wedding')}
           </h1>
           <p className="text-xl text-white opacity-80 mb-6">
-            Discover the best wedding services in Tunisia. From venues to photographers,
-            find everything you need for your special day.
+            {t('Discover the best wedding services in Tunisia. From venues to photographers, find everything you need for your special day.')}
           </p>
 
           {/* Search Bar */}
@@ -87,7 +74,7 @@ export default function HomePage() {
                   <InputText
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search for services..."
+                    placeholder={t('Search for services...')}
                     className="w-full"
                     onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
                   />
@@ -97,12 +84,12 @@ export default function HomePage() {
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.value)}
                 options={categories.map((c) => ({ label: c.name, value: c.slug }))}
-                placeholder="All Categories"
+                placeholder={t('All Categories')}
                 className="w-full md:w-15rem"
                 showClear
               />
               <Button
-                label="Search"
+                label={t('Search')}
                 icon="pi pi-search"
                 onClick={handleSearch}
                 className="w-full md:w-auto"
@@ -115,7 +102,7 @@ export default function HomePage() {
       {/* Categories Section */}
       <section className="py-6 surface-ground">
         <div className="container">
-          <h2 className="text-3xl font-bold text-center mb-5">Browse Categories</h2>
+          <h2 className="text-3xl font-bold text-center mb-5">{t('Browse Categories')}</h2>
           <div className="grid">
             {loading ? (
               Array.from({ length: 6 }).map((_, i) => (
@@ -129,11 +116,11 @@ export default function HomePage() {
                   <Link to={`/categories/${category.slug}`} className="no-underline">
                     <Card className="text-center hover:shadow-4 transition-all transition-duration-200 cursor-pointer h-full">
                       <i
-                        className={`${categoryIcons[category.slug] || 'pi pi-tag'} text-4xl text-primary mb-3`}
+                        className={`${categoryIconClass(category.icon)} text-4xl text-primary mb-3`}
                       />
                       <h4 className="m-0 text-color">{category.name}</h4>
                       <p className="text-sm text-color-secondary mt-2 mb-0">
-                        {category.serviceCount || 0} services
+                        {tn('{{count}} service', '{{count}} services', category.serviceCount || 0)}
                       </p>
                     </Card>
                   </Link>
@@ -148,9 +135,9 @@ export default function HomePage() {
       <section className="py-6">
         <div className="container">
           <div className="flex justify-content-between align-items-center mb-5">
-            <h2 className="text-3xl font-bold m-0">Featured Services</h2>
+            <h2 className="text-3xl font-bold m-0">{t('Featured Services')}</h2>
             <Link to="/search">
-              <Button label="View All" icon="pi pi-arrow-right" iconPos="right" className="p-button-text" />
+              <Button label={t('View All')} icon="pi pi-arrow-right" iconPos="right" className="p-button-text" />
             </Link>
           </div>
           <div className="grid">
@@ -167,45 +154,7 @@ export default function HomePage() {
             ) : (
               featuredServices.map((service) => (
                 <div key={service.id} className="col-12 md:col-6 lg:col-4">
-                  <Link to={`/services/${service.id}`} className="no-underline">
-                    <Card className="service-card h-full">
-                      <div
-                        className="service-image border-round-top"
-                        style={{
-                          backgroundImage: `url(${service.images?.[0]?.url || '/placeholder-service.jpg'})`,
-                          height: '200px',
-                          backgroundSize: 'cover',
-                          backgroundPosition: 'center',
-                          margin: '-1rem -1rem 1rem -1rem',
-                        }}
-                      />
-                      <div className="flex align-items-center gap-2 mb-2">
-                        <span className="text-xs surface-200 border-round px-2 py-1">
-                          {service.category?.name}
-                        </span>
-                        {service.isFeatured && (
-                          <span className="text-xs bg-yellow-100 text-yellow-800 border-round px-2 py-1">
-                            Featured
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="text-lg font-semibold mb-2 text-color">{service.name}</h3>
-                      <p className="text-color-secondary text-sm mb-3 line-clamp-2">
-                        {service.description}
-                      </p>
-                      <div className="flex align-items-center justify-content-between">
-                        <div className="flex align-items-center gap-2">
-                          <Rating value={service.avgRating || 0} readOnly cancel={false} stars={5} />
-                          <span className="text-sm text-color-secondary">
-                            ({service.reviewCount || 0})
-                          </span>
-                        </div>
-                        <span className="font-bold text-primary">
-                          {service.basePrice} TND
-                        </span>
-                      </div>
-                    </Card>
-                  </Link>
+                  <ServiceCard service={service} />
                 </div>
               ))
             )}
@@ -216,36 +165,33 @@ export default function HomePage() {
       {/* How It Works Section */}
       <section className="py-6 surface-ground">
         <div className="container">
-          <h2 className="text-3xl font-bold text-center mb-6">How It Works</h2>
+          <h2 className="text-3xl font-bold text-center mb-6">{t('How It Works')}</h2>
           <div className="grid">
             <div className="col-12 md:col-4 text-center">
               <div className="w-4rem h-4rem border-circle bg-primary flex align-items-center justify-content-center mx-auto mb-4">
                 <i className="pi pi-search text-white text-2xl" />
               </div>
-              <h3 className="text-xl font-semibold mb-2">1. Search & Discover</h3>
+              <h3 className="text-xl font-semibold mb-2">{t('1. Search & Discover')}</h3>
               <p className="text-color-secondary">
-                Browse through our curated list of wedding service providers.
-                Filter by category, location, price, and ratings.
+                {t('Browse through our curated list of wedding service providers. Filter by category, location, price, and ratings.')}
               </p>
             </div>
             <div className="col-12 md:col-4 text-center">
               <div className="w-4rem h-4rem border-circle bg-primary flex align-items-center justify-content-center mx-auto mb-4">
                 <i className="pi pi-calendar text-white text-2xl" />
               </div>
-              <h3 className="text-xl font-semibold mb-2">2. Book & Pay</h3>
+              <h3 className="text-xl font-semibold mb-2">{t('2. Book & Pay')}</h3>
               <p className="text-color-secondary">
-                Check availability, select your date, and book securely.
-                Pay a deposit or the full amount online.
+                {t('Check availability, select your date, and book securely. Pay a deposit or the full amount online.')}
               </p>
             </div>
             <div className="col-12 md:col-4 text-center">
               <div className="w-4rem h-4rem border-circle bg-primary flex align-items-center justify-content-center mx-auto mb-4">
                 <i className="pi pi-heart text-white text-2xl" />
               </div>
-              <h3 className="text-xl font-semibold mb-2">3. Enjoy Your Day</h3>
+              <h3 className="text-xl font-semibold mb-2">{t('3. Enjoy Your Day')}</h3>
               <p className="text-color-secondary">
-                Relax and enjoy your wedding day knowing everything is taken care of.
-                Leave reviews to help others.
+                {t('Relax and enjoy your wedding day knowing everything is taken care of. Leave reviews to help others.')}
               </p>
             </div>
           </div>
@@ -256,14 +202,14 @@ export default function HomePage() {
       <section className="py-6 hero-gradient">
         <div className="container text-center">
           <h2 className="text-3xl font-bold text-white mb-4">
-            Are You a Wedding Service Provider?
+            {t('Are You a Wedding Service Provider?')}
           </h2>
           <p className="text-xl text-white opacity-80 mb-5">
-            Join our marketplace and reach thousands of couples planning their wedding.
+            {t('Join our marketplace and reach thousands of couples planning their wedding.')}
           </p>
           <Link to="/register?role=provider">
             <Button
-              label="Join as a Provider"
+              label={t('Join as a Provider')}
               icon="pi pi-arrow-right"
               iconPos="right"
               className="p-button-lg p-button-secondary"

@@ -1,4 +1,4 @@
-import { IsEmail, IsString, MinLength, IsOptional, IsEnum, MaxLength } from 'class-validator';
+import { IsEmail, IsString, MinLength, IsOptional, IsIn, MaxLength } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { UserRole } from '../../../database/entities/user.entity';
 
@@ -28,8 +28,14 @@ export class RegisterDto {
   @MaxLength(20)
   phone?: string;
 
-  @ApiPropertyOptional({ enum: UserRole, default: UserRole.CLIENT })
-  @IsEnum(UserRole)
+  // Admin accounts are never self-registered (seed or an admin creates them).
+  @ApiPropertyOptional({
+    enum: [UserRole.CLIENT, UserRole.PROVIDER],
+    default: UserRole.CLIENT,
+  })
+  @IsIn([UserRole.CLIENT, UserRole.PROVIDER], {
+    message: 'role must be client or provider',
+  })
   @IsOptional()
   role?: UserRole;
 

@@ -1,4 +1,5 @@
 import {
+  UseInterceptors,
   Controller,
   Get,
   Post,
@@ -8,6 +9,7 @@ import {
   Param,
   UseGuards,
 } from '@nestjs/common';
+import { AdminAuditInterceptor } from '../audit/admin-audit.interceptor';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { CategoriesService } from './categories.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -20,6 +22,7 @@ import { UpdateCategoryDto } from './dto/update-category.dto';
 
 @ApiTags('categories')
 @Controller('categories')
+@UseInterceptors(AdminAuditInterceptor)
 export class CategoriesController {
   constructor(private readonly categoriesService: CategoriesService) {}
 

@@ -1,18 +1,23 @@
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAppSelector, useAppDispatch } from '../store/hooks';
 import { logout } from '../store/slices/authSlice';
-import { Button } from 'primereact/button';
 import { Menu } from 'primereact/menu';
 import { useRef } from 'react';
+import { useBrandTheme } from '../hooks/useBrandTheme';
+import NotificationBell from '../components/layout/NotificationBell';
+import LanguageSwitcher from '../components/layout/LanguageSwitcher';
+import { t } from '../i18n';
 
 const navItems = [
-  { label: 'Dashboard', icon: 'pi pi-home', path: '/account' },
-  { label: 'My Bookings', icon: 'pi pi-calendar', path: '/account/bookings' },
-  { label: 'Favorites', icon: 'pi pi-heart', path: '/account/favorites' },
-  { label: 'Messages', icon: 'pi pi-comments', path: '/account/messages' },
+  { label: t('Dashboard'), icon: 'pi pi-home', path: '/account' },
+  { label: t('My Bookings'), icon: 'pi pi-calendar', path: '/account/bookings' },
+  { label: t('Favorites'), icon: 'pi pi-heart', path: '/account/favorites' },
+  { label: t('Messages'), icon: 'pi pi-comments', path: '/account/messages' },
+  { label: t('Settings'), icon: 'pi pi-cog', path: '/account/settings' },
 ];
 
 export default function ClientLayout() {
+  useBrandTheme();
   const { user } = useAppSelector((state) => state.auth);
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
@@ -26,13 +31,13 @@ export default function ClientLayout() {
 
   const userMenuItems = [
     {
-      label: 'View Marketplace',
+      label: t('View Marketplace'),
       icon: 'pi pi-external-link',
       command: () => navigate('/'),
     },
     { separator: true },
     {
-      label: 'Logout',
+      label: t('Logout'),
       icon: 'pi pi-sign-out',
       command: handleLogout,
     },
@@ -40,12 +45,13 @@ export default function ClientLayout() {
 
   return (
     <div className="min-h-screen surface-ground">
+      <a href="#main-content" className="skip-link">{t('Skip to main content')}</a>
       {/* Header */}
       <header className="surface-card shadow-1 sticky top-0 z-5">
         <div className="container flex align-items-center justify-content-between py-3">
           <Link to="/" className="flex align-items-center gap-2 no-underline">
             <i className="pi pi-heart-fill text-primary text-2xl"></i>
-            <span className="text-xl font-bold text-primary">WeddingBook</span>
+            <span className="text-xl font-bold text-primary">{t('WeddingBook')}</span>
           </Link>
 
           <nav className="hidden md:flex gap-2">
@@ -66,16 +72,21 @@ export default function ClientLayout() {
           </nav>
 
           <div className="flex align-items-center gap-2">
-            <div
-              className="flex align-items-center gap-2 cursor-pointer"
+            <NotificationBell role={user?.role} />
+            <LanguageSwitcher />
+            <button
+              type="button"
+              className="workspace-user-trigger"
               onClick={(e) => menuRef.current?.toggle(e)}
+              aria-haspopup="menu"
+              aria-label={t('Account menu')}
             >
-              <div className="w-2rem h-2rem border-circle bg-primary flex align-items-center justify-content-center text-white">
+              <span className="w-2rem h-2rem border-circle bg-primary flex align-items-center justify-content-center text-white">
                 {user?.firstName?.charAt(0) || 'U'}
-              </div>
-              <span className="font-medium hidden md:block">{user?.firstName}</span>
-              <i className="pi pi-chevron-down text-sm"></i>
-            </div>
+              </span>
+              <span className="font-medium hidden md:inline">{user?.firstName}</span>
+              <i className="pi pi-chevron-down text-sm" aria-hidden="true"></i>
+            </button>
             <Menu model={userMenuItems} popup ref={menuRef} />
           </div>
         </div>
@@ -102,14 +113,14 @@ export default function ClientLayout() {
       </div>
 
       {/* Main content */}
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <Outlet />
       </main>
 
       {/* Footer */}
       <footer className="surface-card border-top-1 surface-border mt-6">
         <div className="container py-4 text-center text-color-secondary">
-          <p>&copy; 2024 WeddingBook. All rights reserved.</p>
+          <p>&copy; {new Date().getFullYear()} {t('WeddingBook. All rights reserved.')}</p>
         </div>
       </footer>
     </div>

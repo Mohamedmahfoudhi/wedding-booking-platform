@@ -75,6 +75,16 @@ export class AuthController {
     return { message: 'Logged out successfully' };
   }
 
+  @Post('resend-verification')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Send the email confirmation link again' })
+  async resendVerification(@CurrentUser() user: User) {
+    await this.authService.resendVerification(user.id);
+    return { message: 'If your email is not confirmed yet, a new link is on its way' };
+  }
+
   @Public()
   @Post('verify-email')
   @HttpCode(HttpStatus.OK)

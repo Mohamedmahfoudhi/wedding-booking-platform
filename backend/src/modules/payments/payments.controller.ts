@@ -52,9 +52,12 @@ export class PaymentsController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get payments for a booking' })
-  async getBookingPayments(@Param('bookingId') bookingId: string) {
-    const payments = await this.paymentsService.getPaymentsByBooking(bookingId);
-    return { payments };
+  async getBookingPayments(
+    @CurrentUser() user: User,
+    @Param('bookingId') bookingId: string,
+  ) {
+    // Only the booking's client or provider may see its payments.
+    return this.paymentsService.getPaymentsForUser(bookingId, user.id);
   }
 
   @Public()

@@ -5,9 +5,12 @@ import { Button } from 'primereact/button';
 import { Card } from 'primereact/card';
 import { Toast } from 'primereact/toast';
 import { Divider } from 'primereact/divider';
+import { useBrandTheme } from '../../hooks/useBrandTheme';
 import { authApi } from '../../api/client';
+import { t } from '../../i18n';
 
 export default function ResetPasswordPage() {
+  useBrandTheme();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const toast = useRef<Toast>(null);
@@ -26,16 +29,16 @@ export default function ResetPasswordPage() {
     }
   }, [token]);
 
-  const passwordHeader = <div className="font-bold mb-3">Pick a new password</div>;
+  const passwordHeader = <div className="font-bold mb-3">{t('Pick a new password')}</div>;
   const passwordFooter = (
     <>
       <Divider />
-      <p className="mt-2 text-sm">Requirements:</p>
+      <p className="mt-2 text-sm">{t('Requirements:')}</p>
       <ul className="pl-2 ml-2 mt-0 line-height-3 text-sm">
-        <li>At least one lowercase</li>
-        <li>At least one uppercase</li>
-        <li>At least one numeric</li>
-        <li>Minimum 8 characters</li>
+        <li>{t('At least one lowercase')}</li>
+        <li>{t('At least one uppercase')}</li>
+        <li>{t('At least one numeric')}</li>
+        <li>{t('Minimum 8 characters')}</li>
       </ul>
     </>
   );
@@ -46,8 +49,8 @@ export default function ResetPasswordPage() {
     if (!password || !confirmPassword) {
       toast.current?.show({
         severity: 'warn',
-        summary: 'Validation Error',
-        detail: 'Please fill in all fields',
+        summary: t('Validation Error'),
+        detail: t('Please fill in all fields'),
       });
       return;
     }
@@ -55,8 +58,8 @@ export default function ResetPasswordPage() {
     if (password !== confirmPassword) {
       toast.current?.show({
         severity: 'warn',
-        summary: 'Validation Error',
-        detail: 'Passwords do not match',
+        summary: t('Validation Error'),
+        detail: t('Passwords do not match'),
       });
       return;
     }
@@ -64,8 +67,8 @@ export default function ResetPasswordPage() {
     if (password.length < 8) {
       toast.current?.show({
         severity: 'warn',
-        summary: 'Validation Error',
-        detail: 'Password must be at least 8 characters',
+        summary: t('Validation Error'),
+        detail: t('Password must be at least 8 characters'),
       });
       return;
     }
@@ -76,17 +79,17 @@ export default function ResetPasswordPage() {
       setSuccess(true);
       toast.current?.show({
         severity: 'success',
-        summary: 'Password Reset',
-        detail: 'Your password has been reset successfully',
+        summary: t('Password Reset'),
+        detail: t('Your password has been reset successfully'),
       });
     } catch (error: any) {
-      const message = error.response?.data?.message || 'Failed to reset password';
+      const message = error.response?.data?.message || t('Failed to reset password');
       if (message.includes('expired') || message.includes('invalid')) {
         setTokenValid(false);
       }
       toast.current?.show({
         severity: 'error',
-        summary: 'Reset Failed',
+        summary: t('Reset Failed'),
         detail: message,
       });
     } finally {
@@ -103,13 +106,13 @@ export default function ResetPasswordPage() {
             <div className="w-4rem h-4rem border-circle bg-red-100 flex align-items-center justify-content-center mx-auto mb-4">
               <i className="pi pi-times text-2xl text-red-600" />
             </div>
-            <h3 className="mb-3">Invalid or Expired Link</h3>
+            <h3 className="mb-3">{t('Invalid or Expired Link')}</h3>
             <p className="text-color-secondary mb-4">
-              This password reset link is invalid or has expired. Please request a new one.
+              {t('This password reset link is invalid or has expired. Please request a new one.')}
             </p>
             <Link to="/forgot-password">
               <Button
-                label="Request New Link"
+                label={t('Request New Link')}
                 icon="pi pi-refresh"
                 className="mb-3"
               />
@@ -117,7 +120,7 @@ export default function ResetPasswordPage() {
             <div className="mt-3">
               <Link to="/login" className="text-primary no-underline">
                 <i className="pi pi-arrow-left mr-2" />
-                Back to Login
+                {t('Back to Login')}
               </Link>
             </div>
           </div>
@@ -135,12 +138,12 @@ export default function ResetPasswordPage() {
             <div className="w-4rem h-4rem border-circle bg-green-100 flex align-items-center justify-content-center mx-auto mb-4">
               <i className="pi pi-check text-2xl text-green-600" />
             </div>
-            <h3 className="mb-3">Password Reset Successful</h3>
+            <h3 className="mb-3">{t('Password Reset Successful')}</h3>
             <p className="text-color-secondary mb-4">
-              Your password has been reset successfully. You can now log in with your new password.
+              {t('Your password has been reset successfully. You can now log in with your new password.')}
             </p>
             <Button
-              label="Go to Login"
+              label={t('Go to Login')}
               icon="pi pi-sign-in"
               onClick={() => navigate('/login')}
             />
@@ -159,23 +162,23 @@ export default function ResetPasswordPage() {
           <Link to="/" className="no-underline">
             <div className="flex align-items-center justify-content-center gap-2 mb-3">
               <i className="pi pi-heart-fill text-primary text-3xl" />
-              <span className="text-2xl font-bold text-primary">WeddingBook</span>
+              <span className="text-2xl font-bold text-primary">{t('WeddingBook')}</span>
             </div>
           </Link>
-          <h2 className="text-2xl font-bold mb-2">Reset Password</h2>
-          <p className="text-color-secondary">Enter your new password below</p>
+          <h2 className="text-2xl font-bold mb-2">{t('Reset Password')}</h2>
+          <p className="text-color-secondary">{t('Enter your new password below')}</p>
         </div>
 
         <form onSubmit={handleSubmit}>
           <div className="field mb-4">
             <label htmlFor="password" className="block font-medium mb-2">
-              New Password
+              {t('New Password')}
             </label>
             <Password
               id="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter new password"
+              placeholder={t('Enter new password')}
               className="w-full"
               inputClassName="w-full"
               toggleMask
@@ -188,13 +191,13 @@ export default function ResetPasswordPage() {
 
           <div className="field mb-4">
             <label htmlFor="confirmPassword" className="block font-medium mb-2">
-              Confirm New Password
+              {t('Confirm New Password')}
             </label>
             <Password
               id="confirmPassword"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Confirm new password"
+              placeholder={t('Confirm new password')}
               className="w-full"
               inputClassName="w-full"
               toggleMask
@@ -206,7 +209,7 @@ export default function ResetPasswordPage() {
 
           <Button
             type="submit"
-            label="Reset Password"
+            label={t('Reset Password')}
             icon="pi pi-lock"
             className="w-full mb-4"
             loading={loading}
@@ -215,7 +218,7 @@ export default function ResetPasswordPage() {
           <div className="text-center">
             <Link to="/login" className="text-primary no-underline">
               <i className="pi pi-arrow-left mr-2" />
-              Back to Login
+              {t('Back to Login')}
             </Link>
           </div>
         </form>

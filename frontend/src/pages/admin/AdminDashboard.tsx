@@ -7,6 +7,7 @@ import { DataTable } from 'primereact/datatable';
 import { Column } from 'primereact/column';
 import { Tag } from 'primereact/tag';
 import { Skeleton } from 'primereact/skeleton';
+import { formatTND } from '../../utils/format';
 import { adminApi } from '../../api/client';
 
 interface DashboardStats {
@@ -18,6 +19,8 @@ interface DashboardStats {
   monthlyRevenue: number;
   pendingServices: number;
   pendingProviders: number;
+  pendingInvoices?: number;
+  lowRatingReviews?: number;
 }
 
 interface RevenueData {
@@ -57,7 +60,7 @@ export default function AdminDashboard() {
     labels: revenueData.map((m) => m.month),
     datasets: [
       {
-        label: 'Revenue (TND)',
+        label: 'Booking payments (TND)',
         data: revenueData.map((m) => m.revenue),
         fill: true,
         borderColor: '#6366f1',
@@ -104,8 +107,31 @@ export default function AdminDashboard() {
     );
   }
 
+  const queue = [
+    { label: 'Services to approve', count: stats?.pendingServices ?? 0, icon: 'pi pi-list', to: '/admin/services?status=pending' },
+    { label: 'Providers to verify', count: stats?.pendingProviders ?? 0, icon: 'pi pi-verified', to: '/admin/providers?verified=false' },
+    { label: 'Invoices to confirm', count: stats?.pendingInvoices ?? 0, icon: 'pi pi-credit-card', to: '/admin/billing' },
+    { label: 'Low ratings (30 days)', count: stats?.lowRatingReviews ?? 0, icon: 'pi pi-star', to: '/admin/reviews' },
+  ];
+
   return (
     <div className="grid">
+      {/* Work queue: what needs an admin today */}
+      <div className="col-12">
+        <div className="dashboard-panel">
+          <h2 className="dashboard-panel-title mt-0 mb-3">To do</h2>
+          <div className="admin-queue">
+            {queue.map((item) => (
+              <Link key={item.label} to={item.to} className={`admin-queue-item ${item.count > 0 ? 'has-items' : ''}`}>
+                <i className={item.icon} aria-hidden="true" />
+                <span className="admin-queue-count">{item.count}</span>
+                <span className="admin-queue-label">{item.label}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </div>
+
       {/* Stats Cards */}
       <div className="col-12 md:col-6 lg:col-4 xl:col-2">
         <Card className="h-full">
@@ -166,8 +192,10 @@ export default function AdminDashboard() {
               <i className="pi pi-wallet text-teal-600 text-xl" />
             </div>
             <div>
-              <p className="text-color-secondary text-sm mb-1">Revenue</p>
-              <p className="text-2xl font-bold m-0">{stats?.totalRevenue || 0} TND</p>
+              <p className="text-color-secondary text-sm mb-1" title="Booking payments recorded by vendors (cash, transfer…), all time. Platform income is in Billing.">
+                Booking payments
+              </p>
+              <p className="text-2xl font-bold m-0">{formatTND(stats?.totalRevenue)}</p>
             </div>
           </div>
         </Card>
@@ -189,7 +217,8 @@ export default function AdminDashboard() {
       {/* Chart */}
       <div className="col-12">
         <Card>
-          <h3 className="mt-0 mb-4">Revenue Trend (Last 6 Months)</h3>
+          <h3 className="mt-0 mb-1">Booking payments recorded, last 6 months</h3>
+          <p className="text-sm text-color-secondary mt-0 mb-3">Money couples paid vendors through bookings. WeddingBook's own income is under Billing.</p>
           <div style={{ height: '300px' }}>
             <Chart type="line" data={revenueChartData} options={chartOptions} />
           </div>
@@ -213,7 +242,7 @@ export default function AdminDashboard() {
               <Column
                 field="basePrice"
                 header="Price"
-                body={(row) => `${row.basePrice} TND`}
+                body={(row) => formatTND(row.basePrice)}
               />
               <Column
                 field="status"
@@ -223,7 +252,8 @@ export default function AdminDashboard() {
               <Column
                 body={(row) => (
                   <Link to={`/admin/services?id=${row.id}`}>
-                    <Button icon="pi pi-eye" className="p-button-rounded p-button-text" />
+                    <Button icon="pi pi-eye"
+        aria-label="View details" className="p-button-rounded p-button-text" />
                   </Link>
                 )}
               />

@@ -59,7 +59,7 @@ export class ServicesController {
   @Get(':id')
   @ApiOperation({ summary: 'Get service details' })
   async findById(@Param('id') id: string) {
-    const service = await this.servicesService.findById(id);
+    const service = await this.servicesService.findPublicById(id);
     // Increment view count
     await this.servicesService.incrementViewCount(id);
     return { service };
@@ -126,6 +126,10 @@ export class ProviderServicesController {
   async findById(@CurrentUser() user: User, @Param('id') id: string) {
     const providerId = await this.getProviderId(user.id);
     const service = await this.servicesService.findByIdForProvider(id, providerId);
+    // Hidden (retired) packages are kept for old bookings only; the form edits active ones.
+    service.packages = (service.packages || [])
+      .filter((pkg) => pkg.isActive)
+      .sort((a, b) => a.displayOrder - b.displayOrder);
     return { service };
   }
 

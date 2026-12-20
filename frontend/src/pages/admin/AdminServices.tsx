@@ -14,6 +14,7 @@ import { Skeleton } from 'primereact/skeleton';
 import { ConfirmDialog, confirmDialog } from 'primereact/confirmdialog';
 import { TabView, TabPanel } from 'primereact/tabview';
 import { adminApi, categoriesApi } from '../../api/client';
+import { formatTND } from '../../utils/format';
 import { Service, Category, ServiceStatus } from '../../types';
 
 export default function AdminServices() {
@@ -208,6 +209,7 @@ export default function AdminServices() {
     <div className="flex gap-2">
       <Button
         icon="pi pi-eye"
+        aria-label="View details"
         className="p-button-rounded p-button-text"
         onClick={() => {
           setSelectedService(rowData);
@@ -219,9 +221,11 @@ export default function AdminServices() {
         className={`p-button-rounded p-button-text ${rowData.isFeatured ? 'text-yellow-500' : ''}`}
         onClick={() => handleToggleFeatured(rowData)}
         tooltip={rowData.isFeatured ? 'Unfeature' : 'Feature'}
+        aria-label={rowData.isFeatured ? 'Unfeature' : 'Feature'}
       />
       <Button
         icon="pi pi-trash"
+        aria-label="Delete"
         className="p-button-rounded p-button-text p-button-danger"
         onClick={() => handleDelete(rowData)}
       />
@@ -305,7 +309,7 @@ export default function AdminServices() {
           <Column field="name" header="Name" sortable />
           <Column field="provider.businessName" header="Provider" />
           <Column field="category.name" header="Category" />
-          <Column field="basePrice" header="Price" body={(row) => `${row.basePrice} TND`} sortable />
+          <Column field="basePrice" header="Price" body={(row) => formatTND(row.basePrice)} sortable />
           <Column
             field="status"
             header="Status"
@@ -382,7 +386,7 @@ export default function AdminServices() {
                 </div>
                 <div className="col-6 pl-0">
                   <span className="text-color-secondary text-sm">Base Price</span>
-                  <p className="mt-1 mb-0 font-bold text-primary">{selectedService.basePrice} TND</p>
+                  <p className="mt-1 mb-0 font-bold text-primary">{formatTND(selectedService.basePrice)}</p>
                 </div>
                 <div className="col-6 pr-0">
                   <span className="text-color-secondary text-sm">Status</span>
@@ -428,7 +432,7 @@ export default function AdminServices() {
                             <p className="text-color-secondary text-sm m-0 mt-1">{pkg.description}</p>
                           )}
                         </div>
-                        <span className="font-bold text-primary white-space-nowrap ml-3">{pkg.price} TND</span>
+                        <span className="font-bold text-primary white-space-nowrap ml-3">{formatTND(pkg.price)}</span>
                       </div>
                     </div>
                   ))}

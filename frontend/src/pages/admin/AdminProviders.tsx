@@ -1,4 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Checkbox } from 'primereact/checkbox';
+import { InputTextarea } from 'primereact/inputtextarea';
+import { apiErrorMessage } from '../../utils/bookingStatus';
 import { DataTable } from 'primereact/datatable';
 import { Column } from 'primereact/column';
 import { Button } from 'primereact/button';
@@ -22,10 +26,15 @@ export default function AdminProviders() {
   const [detailsVisible, setDetailsVisible] = useState(false);
   const [first, setFirst] = useState(0);
   const [rows] = useState(10);
+  const [searchParams] = useSearchParams();
+  const [onlyUnverified, setOnlyUnverified] = useState(searchParams.get('verified') === 'false');
+  const [verifyTarget, setVerifyTarget] = useState<ProviderProfile | null>(null);
+  const [checklist, setChecklist] = useState({ identity: false, businessRegistration: false, portfolio: false, phone: false });
+  const [verifyNote, setVerifyNote] = useState('');
 
   useEffect(() => {
     loadProviders();
-  }, [first]);
+  }, [first, onlyUnverified]);
 
   const loadProviders = async () => {
     setLoading(true);
@@ -33,7 +42,7 @@ export default function AdminProviders() {
       const response = await adminApi.getProviders(
         first / rows + 1,
         rows,
-        undefined,
+        onlyUnverified ? false : undefined,
         globalFilter || undefined
       );
       setProviders(response.data.data.providers || []);
@@ -50,21 +59,32 @@ export default function AdminProviders() {
     loadProviders();
   };
 
-  const handleVerify = async (provider: ProviderProfile) => {
+  const handleVerify = (provider: ProviderProfile) => {
+    const saved = provider.verificationChecklist ?? {};
+    setChecklist({
+      identity: !!saved.identity,
+      businessRegistration: !!saved.businessRegistration,
+      portfolio: !!saved.portfolio,
+      phone: !!saved.phone,
+    });
+    setVerifyNote(provider.verificationNote ?? '');
+    setVerifyTarget(provider);
+  };
+
+  const submitVerification = async () => {
+    if (!verifyTarget) return;
     try {
-      await adminApi.verifyProvider(provider.id, true);
+      await adminApi.verifyProvider(verifyTarget.id, true, checklist, verifyNote);
       toast.current?.show({
         severity: 'success',
-        summary: 'Success',
-        detail: 'Provider verified successfully',
+        summary: 'Verified',
+        detail: `${verifyTarget.businessName} now shows the Verified badge.`,
       });
+      setVerifyTarget(null);
+      setDetailsVisible(false);
       loadProviders();
     } catch (error) {
-      toast.current?.show({
-        severity: 'error',
-        summary: 'Error',
-        detail: 'Failed to verify provider',
-      });
+      toast.current?.show({ severity: 'error', summary: 'Error', detail: apiErrorMessage(error, 'Failed to verify provider') });
     }
   };
 
@@ -134,6 +154,7 @@ export default function AdminProviders() {
     <div className="flex gap-2">
       <Button
         icon="pi pi-eye"
+        aria-label="View details"
         className="p-button-rounded p-button-text"
         onClick={() => {
           setSelectedProvider(rowData);
@@ -146,7 +167,8 @@ export default function AdminProviders() {
           className="p-button-rounded p-button-text p-button-success"
           onClick={() => handleVerify(rowData)}
           tooltip="Verify"
-        />
+        aria-label="Verify"
+      />
       )}
       {rowData.isVerified && (
         <Button
@@ -154,7 +176,8 @@ export default function AdminProviders() {
           className="p-button-rounded p-button-text p-button-danger"
           onClick={() => handleSuspend(rowData)}
           tooltip="Unverify"
-        />
+        aria-label="Unverify"
+      />
       )}
     </div>
   );
@@ -171,7 +194,18 @@ export default function AdminProviders() {
             onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
           />
         </span>
-        <Button icon="pi pi-search" onClick={handleSearch} />
+        <Button icon="pi pi-search" onClick={handleSearch} aria-label="Search" />
+        <div className="flex align-items-center gap-2 ml-2">
+          <Checkbox
+            inputId="only-unverified"
+            checked={onlyUnverified}
+            onChange={(e) => {
+              setOnlyUnverified(!!e.checked);
+              setFirst(0);
+            }}
+          />
+          <label htmlFor="only-unverified">Unverified only</label>
+        </div>
       </div>
       <span className="text-color-secondary">{totalRecords} providers total</span>
     </div>
@@ -317,6 +351,54 @@ export default function AdminProviders() {
             </div>
           </div>
         )}
+      </Dialog>
+      <Dialog
+        header={verifyTarget ? `Verify ${verifyTarget.businessName}` : ''}
+        visible={verifyTarget !== null}
+        onHide={() => setVerifyTarget(null)}
+        style={{ width: '460px' }}
+        breakpoints={{ '500px': '95vw' }}
+        footer={
+          <div className="flex justify-content-end gap-2">
+            <Button label="Cancel" className="p-button-text" onClick={() => setVerifyTarget(null)} />
+            <Button
+              label="Verify"
+              icon="pi pi-verified"
+              onClick={submitVerification}
+              disabled={!Object.values(checklist).every(Boolean)}
+            />
+          </div>
+        }
+      >
+        <p className="mt-0 text-color-secondary">
+          The Verified badge tells couples we checked this business. Tick what you checked.
+        </p>
+        {(
+          [
+            ['identity', 'Identity of the owner (ID card)'],
+            ['businessRegistration', 'Business registration (registre de commerce or tax ID)'],
+            ['portfolio', 'Real work: photos or references are genuine'],
+            ['phone', 'Phone number answered by the business'],
+          ] as const
+        ).map(([key, label]) => (
+          <div key={key} className="field-checkbox">
+            <Checkbox
+              inputId={`check-${key}`}
+              checked={checklist[key]}
+              onChange={(e) => setChecklist((c) => ({ ...c, [key]: !!e.checked }))}
+            />
+            <label htmlFor={`check-${key}`}>{label}</label>
+          </div>
+        ))}
+        <label htmlFor="verify-note" className="services-form-label mt-2 block">Note (internal)</label>
+        <InputTextarea
+          id="verify-note"
+          value={verifyNote}
+          onChange={(e) => setVerifyNote(e.target.value)}
+          rows={3}
+          className="w-full"
+          placeholder="How and when you checked"
+        />
       </Dialog>
     </div>
   );

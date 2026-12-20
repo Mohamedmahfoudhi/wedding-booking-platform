@@ -36,6 +36,12 @@ export enum CancelledBy {
   ADMIN = 'admin',
 }
 
+export interface BookingAddon {
+  id: string;
+  name: string;
+  price: number;
+}
+
 @Entity('bookings')
 export class Booking {
   @PrimaryGeneratedColumn('uuid')
@@ -67,6 +73,10 @@ export class Booking {
 
   @Column({ name: 'guest_count', nullable: true })
   guestCount: number;
+
+  // wedding | engagement | henna | other (what the couple is celebrating)
+  @Column({ name: 'event_type', type: 'varchar', length: 30, nullable: true })
+  eventType: string | null;
 
   @Column({
     type: 'enum',
@@ -100,8 +110,29 @@ export class Booking {
   @Column({ name: 'fully_paid', default: false })
   fullyPaid: boolean;
 
+  // Sum of successful payments net of refunds (online and offline). Kept in
+  // sync by PaymentsService.recalculateBookingPayment().
+  @Column({ name: 'amount_paid', type: 'decimal', precision: 10, scale: 3, default: 0 })
+  amountPaid: number;
+
+  // Review loop reminders (each sent once)
+  @Column({ name: 'review_reminder_sent_at', type: 'timestamp', nullable: true })
+  reviewReminderSentAt: Date | null;
+
+  @Column({ name: 'completion_reminder_sent_at', type: 'timestamp', nullable: true })
+  completionReminderSentAt: Date | null;
+
+  // Other automated reminders already sent, by key (e.g. "pending_24h", "event_d7")
+  @Column({ name: 'reminders_sent', type: 'jsonb', default: () => "'{}'" })
+  remindersSent: Record<string, string>;
+
   @Column({ type: 'text', nullable: true })
   notes: string;
+
+  // Snapshot of the add-on packages at booking time, so later edits to a
+  // service's packages never change what the client agreed to pay.
+  @Column({ type: 'jsonb', nullable: true })
+  addons: BookingAddon[] | null;
 
   // Client info (for SAAS bookings without registered user)
   @Column({ name: 'client_name', length: 200, nullable: true })

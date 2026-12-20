@@ -8,7 +8,8 @@ import { Toast } from 'primereact/toast';
 import { Skeleton } from 'primereact/skeleton';
 import { ConfirmDialog, confirmDialog } from 'primereact/confirmdialog';
 import { InputText } from 'primereact/inputtext';
-import { providerServicesApi } from '../../api/client';
+import { billingApi, providerServicesApi } from '../../api/client';
+import { formatTND } from '../../utils/format';
 import { Service } from '../../types';
 
 type StatusFilter = 'all' | 'approved' | 'pending' | 'draft' | 'rejected';
@@ -28,14 +29,22 @@ export default function ProviderServices() {
   const [loading, setLoading] = useState(true);
   const [globalFilter, setGlobalFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [planUsage, setPlanUsage] = useState<{ planName: string; services: number; maxServices: number | null } | null>(null);
 
   useEffect(() => {
     loadServices();
+    billingApi
+      .getOverview()
+      .then((response) => {
+        const data = response.data.data;
+        setPlanUsage({ planName: data.plan.name, ...data.usage });
+      })
+      .catch(() => setPlanUsage(null));
   }, []);
 
   const loadServices = async () => {
     try {
-      const response = await providerServicesApi.getAll();
+      const response = await providerServicesApi.getAll(1, 100);
       setServices(response.data.data?.services || []);
     } catch (error) {
       console.error('Failed to load services', error);
@@ -167,7 +176,7 @@ export default function ProviderServices() {
   );
 
   const priceTemplate = (rowData: Service) => (
-    <span className="font-semibold">{Number(rowData.basePrice).toLocaleString()} TND</span>
+    <span className="font-semibold">{formatTND(rowData.basePrice)}</span>
   );
 
   const statusTemplate = (rowData: Service) => (
@@ -178,6 +187,24 @@ export default function ProviderServices() {
           <i className="pi pi-eye-slash text-xs mr-1" />
           Hidden
         </span>
+      )}
+      {rowData.status === 'rejected' && (
+        <div className="service-rejection">
+          <span className="service-rejection-reason">
+            <i className="pi pi-info-circle" />
+            {rowData.rejectionReason || 'No reason given'}
+          </span>
+          <button
+            type="button"
+            className="service-rejection-action"
+            onClick={() => navigate(`/provider/services/${rowData.id}/edit`)}
+          >
+            Fix &amp; resubmit
+          </button>
+        </div>
+      )}
+      {rowData.status === 'pending' && (
+        <span className="text-xs text-color-secondary">Awaiting review</span>
       )}
     </div>
   );
@@ -198,6 +225,7 @@ export default function ProviderServices() {
         onClick={() => navigate(`/provider/services/${rowData.id}/edit`)}
         tooltip="Edit"
         tooltipOptions={{ position: 'top' }}
+        aria-label="Edit"
       />
       <Button
         icon={rowData.isActive ? 'pi pi-eye-slash' : 'pi pi-eye'}
@@ -205,6 +233,7 @@ export default function ProviderServices() {
         onClick={() => handleToggleActive(rowData)}
         tooltip={rowData.isActive ? 'Deactivate' : 'Activate'}
         tooltipOptions={{ position: 'top' }}
+        aria-label={rowData.isActive ? 'Deactivate' : 'Activate'}
       />
       <Button
         icon="pi pi-trash"
@@ -212,6 +241,7 @@ export default function ProviderServices() {
         onClick={() => handleDelete(rowData)}
         tooltip="Delete"
         tooltipOptions={{ position: 'top' }}
+        aria-label="Delete"
       />
     </div>
   );
@@ -254,6 +284,21 @@ export default function ProviderServices() {
     </div>
   );
 
+  const atServiceLimit =
+    planUsage?.maxServices != null && planUsage.services >= planUsage.maxServices;
+  const planBanner = atServiceLimit && (
+    <div className="billing-notice mb-3" role="status">
+      <i className="pi pi-info-circle" aria-hidden="true" />
+      <span>
+        You're using {planUsage!.services} of {planUsage!.maxServices} service
+        {planUsage!.maxServices! > 1 ? 's' : ''} on the {planUsage!.planName} plan.
+      </span>
+      <Link to="/provider/billing" className="font-semibold">
+        Upgrade to add more
+      </Link>
+    </div>
+  );
+
   if (loading) {
     return (
       <div>
@@ -276,6 +321,7 @@ export default function ProviderServices() {
       <ConfirmDialog />
 
       {pageHeader}
+      {planBanner}
 
       <div className="grid mb-4">
         <div className="col-12 sm:col-6 lg:col-3">

@@ -2,11 +2,41 @@ import { Injectable, NotFoundException, BadRequestException } from '@nestjs/comm
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
-import { Payment, PaymentStatus, PaymentType } from '../../database/entities/payment.entity';
+import {
+  Payment,
+  PaymentMethod,
+  PaymentStatus,
+  PaymentType,
+} from '../../database/entities/payment.entity';
 import { ProviderPayout, PayoutStatus } from '../../database/entities/provider-payout.entity';
 import { Booking, BookingStatus } from '../../database/entities/booking.entity';
 import { ProviderProfile } from '../../database/entities/provider-profile.entity';
 import { StripeService } from './stripe.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { MailService } from '../mail/mail.service';
+import { NotificationType } from '../../database/entities/notification.entity';
+import { RecordPaymentDto } from './dto/record-payment.dto';
+
+export interface BookingPaymentSummary {
+  total: number;
+  amountPaid: number;
+  balanceDue: number;
+  depositAmount: number | null;
+  depositPaid: boolean;
+  fullyPaid: boolean;
+}
+
+/** TND carries 3 decimals (millimes). */
+const round3 = (value: number) => Math.round(value * 1000) / 1000;
+
+const formatTND = (value: number) =>
+  `${new Intl.NumberFormat('fr-TN', { maximumFractionDigits: 3 }).format(value)} TND`;
+
+const todayLocal = () => {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+};
 
 @Injectable()
 export class PaymentsService {
@@ -21,6 +51,8 @@ export class PaymentsService {
     private readonly providerRepository: Repository<ProviderProfile>,
     private readonly stripeService: StripeService,
     private readonly configService: ConfigService,
+    private readonly notificationsService: NotificationsService,
+    private readonly mailService: MailService,
   ) {}
 
   async createPaymentIntent(
@@ -73,6 +105,7 @@ export class PaymentsService {
       amount: paymentAmount,
       currency: 'TND',
       type,
+      method: PaymentMethod.ONLINE,
       status: PaymentStatus.PENDING,
     });
 
@@ -96,23 +129,7 @@ export class PaymentsService {
     payment.status = PaymentStatus.SUCCEEDED;
     await this.paymentRepository.save(payment);
 
-    // Update booking payment status
-    const booking = await this.bookingRepository.findOne({
-      where: { id: payment.bookingId },
-    });
-
-    if (booking) {
-      if (payment.type === PaymentType.DEPOSIT) {
-        booking.depositPaid = true;
-      }
-
-      const paidAmount = await this.getPaidAmount(booking.id);
-      if (paidAmount >= Number(booking.total)) {
-        booking.fullyPaid = true;
-      }
-
-      await this.bookingRepository.save(booking);
-    }
+    await this.recalculateBookingPayment(payment.bookingId);
   }
 
   async handlePaymentFailed(paymentIntentId: string): Promise<void> {
@@ -170,15 +187,213 @@ export class PaymentsService {
     });
   }
 
+  /** Money actually kept: successful payments minus any refunded part. */
   async getPaidAmount(bookingId: string): Promise<number> {
     const result = await this.paymentRepository
       .createQueryBuilder('payment')
-      .select('SUM(payment.amount)', 'total')
+      .select('COALESCE(SUM(payment.amount - COALESCE(payment.refundAmount, 0)), 0)', 'total')
       .where('payment.bookingId = :bookingId', { bookingId })
-      .andWhere('payment.status = :status', { status: PaymentStatus.SUCCEEDED })
-      .getRawOne();
+      .andWhere('payment.status IN (:...statuses)', {
+        statuses: [PaymentStatus.SUCCEEDED, PaymentStatus.PARTIALLY_REFUNDED],
+      })
+      .getRawOne<{ total: string }>();
 
-    return Number(result.total) || 0;
+    return round3(Number(result?.total) || 0);
+  }
+
+  /**
+   * Recomputes a booking's amountPaid / depositPaid / fullyPaid from its
+   * payments. Call after any payment is added, removed, settled or refunded.
+   */
+  async recalculateBookingPayment(bookingId: string): Promise<BookingPaymentSummary> {
+    const booking = await this.bookingRepository.findOne({ where: { id: bookingId } });
+    if (!booking) {
+      throw new NotFoundException('Booking not found');
+    }
+
+    const amountPaid = await this.getPaidAmount(bookingId);
+    const total = Number(booking.total);
+    const deposit = booking.depositAmount != null ? Number(booking.depositAmount) : null;
+
+    const depositPaid = deposit && deposit > 0 ? amountPaid >= deposit : amountPaid > 0;
+    const fullyPaid = total > 0 && amountPaid >= total;
+
+    await this.bookingRepository.update(bookingId, { amountPaid, depositPaid, fullyPaid });
+
+    return {
+      total,
+      amountPaid,
+      balanceDue: round3(Math.max(0, total - amountPaid)),
+      depositAmount: deposit,
+      depositPaid,
+      fullyPaid,
+    };
+  }
+
+  /** Loads a booking and checks it belongs to the provider (404 otherwise). */
+  private async getProviderBooking(bookingId: string, providerId: string): Promise<Booking> {
+    const booking = await this.bookingRepository.findOne({
+      where: { id: bookingId },
+      relations: ['service', 'provider', 'client'],
+    });
+    if (!booking || booking.providerId !== providerId) {
+      throw new NotFoundException('Booking not found');
+    }
+    return booking;
+  }
+
+  async getProviderBookingPayments(
+    bookingId: string,
+    providerId: string,
+  ): Promise<{ payments: Payment[]; summary: BookingPaymentSummary }> {
+    await this.getProviderBooking(bookingId, providerId);
+    return this.getPaymentsWithSummary(bookingId);
+  }
+
+  async getPaymentsWithSummary(
+    bookingId: string,
+  ): Promise<{ payments: Payment[]; summary: BookingPaymentSummary }> {
+    const [payments, summary] = await Promise.all([
+      this.paymentRepository.find({
+        where: { bookingId },
+        order: { paidAt: 'DESC', createdAt: 'DESC' },
+      }),
+      this.recalculateBookingPayment(bookingId),
+    ]);
+    return { payments, summary };
+  }
+
+  /** Payments of a booking, for its client or its provider only. */
+  async getPaymentsForUser(
+    bookingId: string,
+    userId: string,
+  ): Promise<{ payments: Payment[]; summary: BookingPaymentSummary }> {
+    const booking = await this.bookingRepository.findOne({
+      where: { id: bookingId },
+      relations: ['provider'],
+    });
+    if (!booking || (booking.clientId !== userId && booking.provider?.userId !== userId)) {
+      throw new NotFoundException('Booking not found');
+    }
+    return this.getPaymentsWithSummary(bookingId);
+  }
+
+  async recordOfflinePayment(
+    bookingId: string,
+    providerId: string,
+    recordedById: string,
+    dto: RecordPaymentDto,
+    options: { emailWalkInClient?: boolean } = {},
+  ): Promise<{ payment: Payment; summary: BookingPaymentSummary }> {
+    const booking = await this.getProviderBooking(bookingId, providerId);
+
+    if (booking.status === BookingStatus.CANCELLED) {
+      throw new BadRequestException('Payments cannot be recorded on a cancelled booking');
+    }
+
+    const total = Number(booking.total);
+    const alreadyPaid = await this.getPaidAmount(bookingId);
+    const balanceDue = round3(total - alreadyPaid);
+    const amount = round3(dto.amount);
+
+    if (amount > balanceDue) {
+      throw new BadRequestException(
+        balanceDue <= 0
+          ? 'This booking is already paid in full'
+          : `The amount is more than the balance due (${formatTND(balanceDue)})`,
+      );
+    }
+
+    const type =
+      alreadyPaid > 0
+        ? PaymentType.REMAINING
+        : amount >= total
+          ? PaymentType.FULL
+          : PaymentType.DEPOSIT;
+
+    const payment = await this.paymentRepository.save(
+      this.paymentRepository.create({
+        bookingId,
+        amount,
+        currency: 'TND',
+        type,
+        status: PaymentStatus.SUCCEEDED,
+        method: dto.method,
+        paidAt: dto.paidAt ? dto.paidAt.slice(0, 10) : todayLocal(),
+        reference: dto.reference?.trim() || null,
+        note: dto.note?.trim() || null,
+        recordedById,
+      }),
+    );
+
+    const summary = await this.recalculateBookingPayment(bookingId);
+
+    if (booking.clientId) {
+      await this.notificationsService.create(
+        booking.clientId,
+        NotificationType.PAYMENT_RECEIVED,
+        'Payment received',
+        `${booking.provider.businessName} received your payment of ${formatTND(amount)} for ${booking.service.name}. ` +
+          (summary.balanceDue > 0
+            ? `Balance due: ${formatTND(summary.balanceDue)}.`
+            : 'Your booking is paid in full.'),
+        { bookingId, paymentId: payment.id },
+      );
+    } else if (booking.clientEmail && options.emailWalkInClient !== false) {
+      // Walk-in client without an account: email the receipt.
+      this.mailService.send({
+        to: booking.clientEmail,
+        subject: `Payment received — ${booking.provider.businessName}`,
+        name: booking.clientName,
+        paragraphs: [
+          `${booking.provider.businessName} received your payment of ${formatTND(amount)} for ${booking.service.name} (booking ${booking.bookingNumber}).`,
+          summary.balanceDue > 0
+            ? `Paid so far: ${formatTND(summary.amountPaid)}. Balance due: ${formatTND(summary.balanceDue)}.`
+            : 'Your booking is now paid in full. Thank you!',
+        ],
+      });
+    }
+
+    return { payment, summary };
+  }
+
+  /** Removes an offline payment recorded by mistake. Online payments must be refunded instead. */
+  async removeOfflinePayment(
+    bookingId: string,
+    paymentId: string,
+    providerId: string,
+  ): Promise<BookingPaymentSummary> {
+    await this.getProviderBooking(bookingId, providerId);
+
+    const payment = await this.paymentRepository.findOne({
+      where: { id: paymentId, bookingId },
+    });
+    if (!payment) {
+      throw new NotFoundException('Payment not found');
+    }
+    if (payment.method === PaymentMethod.ONLINE || payment.stripePaymentId) {
+      throw new BadRequestException('Online payments cannot be removed; refund them instead');
+    }
+
+    await this.paymentRepository.remove(payment);
+    return this.recalculateBookingPayment(bookingId);
+  }
+
+  /** One payment with its booking, for a printable receipt. */
+  async getProviderPaymentReceipt(
+    bookingId: string,
+    paymentId: string,
+    providerId: string,
+  ): Promise<{ payment: Payment; booking: Booking; summary: BookingPaymentSummary }> {
+    const booking = await this.getProviderBooking(bookingId, providerId);
+    const payment = await this.paymentRepository.findOne({
+      where: { id: paymentId, bookingId },
+    });
+    if (!payment) {
+      throw new NotFoundException('Payment not found');
+    }
+    const summary = await this.recalculateBookingPayment(bookingId);
+    return { payment, booking, summary };
   }
 
   // Provider Stripe Connect

@@ -6,13 +6,17 @@ import { TabView, TabPanel } from 'primereact/tabview';
 import { Skeleton } from 'primereact/skeleton';
 import { providersApi, servicesApi } from '../../api/client';
 import { ProviderProfile, Service, Review } from '../../types';
+import { formatDate } from '../../utils/format';
+import { reviewerName } from '../../utils/reviews';
+import { socialUrl } from '../../utils/places';
+import ServiceCard from '../../components/common/ServiceCard';
 import { useAppSelector } from '../../store/hooks';
+import { t, tn } from '../../i18n';
 
 export default function ProviderPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const { isAuthenticated } = useAppSelector((state) => state.auth);
-
   const [provider, setProvider] = useState<ProviderProfile | null>(null);
   const [services, setServices] = useState<Service[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -103,9 +107,9 @@ export default function ProviderPage() {
   if (!provider) {
     return (
       <div className="container py-4 text-center">
-        <h2>Provider not found</h2>
+        <h2>{t('Provider not found')}</h2>
         <Link to="/search">
-          <Button label="Browse Services" />
+          <Button label={t('Browse Services')} />
         </Link>
       </div>
     );
@@ -123,7 +127,7 @@ export default function ProviderPage() {
       >
         <div className="provider-hero-action">
           <Button
-            label="Contact provider"
+            label={t('Contact provider')}
             icon="pi pi-comments"
             onClick={handleContact}
           />
@@ -153,19 +157,19 @@ export default function ProviderPage() {
                   <i className="pi pi-star-fill" />
                   <strong>{avgRating.toFixed(1)}</strong>
                   <span className="provider-review-count">
-                    ({totalReviews} review{totalReviews === 1 ? '' : 's'})
+                    ({tn('{{count}} review', '{{count}} reviews', totalReviews)})
                   </span>
                 </span>
               ) : (
                 <span className="provider-badge">
                   <i className="pi pi-sparkles" />
-                  New
+                  {t('New')}
                 </span>
               )}
               {provider.isVerified && (
                 <span className="provider-badge provider-badge--verified">
                   <i className="pi pi-verified" />
-                  Verified
+                  {t('Verified')}
                 </span>
               )}
               {provider.city && (
@@ -183,28 +187,28 @@ export default function ProviderPage() {
           <div className="provider-stat">
             <div className="provider-stat-icon"><i className="pi pi-briefcase" /></div>
             <div>
-              <p className="provider-stat-label">Services</p>
+              <p className="provider-stat-label">{t('Services')}</p>
               <p className="provider-stat-value">{services.length}</p>
             </div>
           </div>
           <div className="provider-stat">
             <div className="provider-stat-icon"><i className="pi pi-star-fill" /></div>
             <div>
-              <p className="provider-stat-label">Rating</p>
+              <p className="provider-stat-label">{t('Rating')}</p>
               <p className="provider-stat-value">{avgRating ? avgRating.toFixed(1) : '—'}</p>
             </div>
           </div>
           <div className="provider-stat">
             <div className="provider-stat-icon"><i className="pi pi-comment" /></div>
             <div>
-              <p className="provider-stat-label">Reviews</p>
+              <p className="provider-stat-label">{t('Reviews')}</p>
               <p className="provider-stat-value">{totalReviews}</p>
             </div>
           </div>
           <div className="provider-stat">
             <div className="provider-stat-icon"><i className="pi pi-calendar" /></div>
             <div>
-              <p className="provider-stat-label">On platform since</p>
+              <p className="provider-stat-label">{t('On platform since')}</p>
               <p className="provider-stat-value">
                 {provider.createdAt
                   ? new Date(provider.createdAt).getFullYear()
@@ -219,12 +223,12 @@ export default function ProviderPage() {
           <div className="col-12 lg:col-4">
             <div className="provider-sidebar">
               <div className="provider-sidebar-section">
-                <p className="provider-sidebar-title">Contact</p>
+                <p className="provider-sidebar-title">{t('Contact')}</p>
                 {provider.phone && (
                   <div className="provider-contact-row">
                     <div className="provider-contact-icon"><i className="pi pi-phone" /></div>
                     <div>
-                      <span className="provider-contact-label">Phone</span>
+                      <span className="provider-contact-label">{t('Phone')}</span>
                       <p className="provider-contact-value">{provider.phone}</p>
                     </div>
                   </div>
@@ -233,7 +237,7 @@ export default function ProviderPage() {
                   <div className="provider-contact-row">
                     <div className="provider-contact-icon"><i className="pi pi-envelope" /></div>
                     <div>
-                      <span className="provider-contact-label">Email</span>
+                      <span className="provider-contact-label">{t('Email')}</span>
                       <p className="provider-contact-value">
                         <a href={`mailto:${provider.email}`}>{provider.email}</a>
                       </p>
@@ -244,10 +248,10 @@ export default function ProviderPage() {
                   <div className="provider-contact-row">
                     <div className="provider-contact-icon"><i className="pi pi-globe" /></div>
                     <div>
-                      <span className="provider-contact-label">Website</span>
+                      <span className="provider-contact-label">{t('Website')}</span>
                       <p className="provider-contact-value">
                         <a href={provider.website} target="_blank" rel="noopener noreferrer">
-                          Visit site <i className="pi pi-external-link text-xs" />
+                          {t('Visit site')} <i className="pi pi-external-link text-xs" />
                         </a>
                       </p>
                     </div>
@@ -255,13 +259,41 @@ export default function ProviderPage() {
                 )}
               </div>
 
+              {(socialUrl('instagram', provider.instagram) || socialUrl('facebook', provider.facebook)) && (
+                <div className="provider-sidebar-section">
+                  <p className="provider-sidebar-title">{t('Follow')}</p>
+                  <div className="flex gap-2">
+                    {socialUrl('instagram', provider.instagram) && (
+                      <a
+                        href={socialUrl('instagram', provider.instagram)!}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-button p-button-outlined p-button-sm no-underline"
+                      >
+                        <i className="pi pi-instagram mr-2" aria-hidden="true" /> {t('Instagram')}
+                      </a>
+                    )}
+                    {socialUrl('facebook', provider.facebook) && (
+                      <a
+                        href={socialUrl('facebook', provider.facebook)!}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-button p-button-outlined p-button-sm no-underline"
+                      >
+                        <i className="pi pi-facebook mr-2" aria-hidden="true" /> {t('Facebook')}
+                      </a>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {(provider.address || provider.city || provider.governorate) && (
                 <div className="provider-sidebar-section">
-                  <p className="provider-sidebar-title">Location</p>
+                  <p className="provider-sidebar-title">{t('Location')}</p>
                   <div className="provider-contact-row">
                     <div className="provider-contact-icon"><i className="pi pi-map-marker" /></div>
                     <div>
-                      <span className="provider-contact-label">Address</span>
+                      <span className="provider-contact-label">{t('Address')}</span>
                       <p className="provider-contact-value">
                         {[provider.address, provider.city, provider.governorate]
                           .filter(Boolean)
@@ -274,7 +306,7 @@ export default function ProviderPage() {
 
               <div className="provider-sidebar-section">
                 <Button
-                  label="Send a message"
+                  label={t('Send a message')}
                   icon="pi pi-comments"
                   className="w-full"
                   onClick={handleContact}
@@ -287,76 +319,36 @@ export default function ProviderPage() {
           <div className="col-12 lg:col-8">
             <div className="provider-main">
               <TabView>
-                <TabPanel header="About">
-                  <h3 className="provider-about-title">About {provider.businessName}</h3>
+                <TabPanel header={t('About')}>
+                  <h3 className="provider-about-title">{t('About')} {provider.businessName}</h3>
                   {provider.description ? (
                     <p className="provider-about-text">{provider.description}</p>
                   ) : (
                     <div className="service-empty">
                       <i className="pi pi-align-left" />
-                      <p>No description provided.</p>
+                      <p>{t('No description provided.')}</p>
                     </div>
                   )}
                 </TabPanel>
 
-                <TabPanel header={`Services (${services.length})`}>
+                <TabPanel header={t('Services ({{count}})', { count: services.length })}>
                   {services.length > 0 ? (
                     <div className="grid">
                       {services.map((service) => (
                         <div key={service.id} className="col-12 md:col-6">
-                          <Link
-                            to={`/services/${service.id}`}
-                            className="provider-service-card"
-                          >
-                            <div
-                              className="provider-service-image"
-                              style={
-                                service.images?.[0]?.url
-                                  ? { backgroundImage: `url(${service.images[0].url})` }
-                                  : undefined
-                              }
-                            >
-                              {!service.images?.[0]?.url && (
-                                <div className="provider-service-image-empty">
-                                  <i className="pi pi-image" />
-                                </div>
-                              )}
-                            </div>
-                            <div className="provider-service-body">
-                              {service.category?.name && (
-                                <span className="provider-service-chip">
-                                  {service.category.name}
-                                </span>
-                              )}
-                              <h4 className="provider-service-name">{service.name}</h4>
-                              <div className="provider-service-footer">
-                                <span className="provider-service-rating">
-                                  <Rating
-                                    value={Number(service.avgRating) || 0}
-                                    readOnly
-                                    cancel={false}
-                                    stars={5}
-                                  />
-                                  ({service.reviewCount || 0})
-                                </span>
-                                <span className="provider-service-price">
-                                  {Number(service.basePrice ?? 0).toLocaleString()} TND
-                                </span>
-                              </div>
-                            </div>
-                          </Link>
+                          <ServiceCard service={service} />
                         </div>
                       ))}
                     </div>
                   ) : (
                     <div className="service-empty">
                       <i className="pi pi-briefcase" />
-                      <p>No services available yet.</p>
+                      <p>{t('No services available yet.')}</p>
                     </div>
                   )}
                 </TabPanel>
 
-                <TabPanel header={`Reviews (${totalReviews})`}>
+                <TabPanel header={t('Reviews ({{count}})', { count: totalReviews })}>
                   {reviews.length > 0 ? (
                     <div>
                       {reviews.map((review) => (
@@ -368,11 +360,14 @@ export default function ProviderPage() {
                               </div>
                               <div>
                                 <div className="service-review-name">
-                                  {review.client?.firstName} {review.client?.lastName}
+                                  {reviewerName(review.client)}
+                                  <span className="review-verified" title={t('Written after a booking completed on WeddingBook')}>
+                                    <i className="pi pi-verified" aria-hidden="true" /> {t('Verified booking')}
+                                  </span>
                                 </div>
                                 <span className="service-review-date">
                                   {review.service?.name && `${review.service.name} · `}
-                                  {new Date(review.createdAt).toLocaleDateString()}
+                                  {formatDate(review.createdAt)}
                                 </span>
                               </div>
                             </div>
@@ -384,7 +379,7 @@ export default function ProviderPage() {
                           {review.providerResponse && (
                             <div className="service-review-response">
                               <span className="service-review-response-label">
-                                Provider response
+                                {t('Provider response')}
                               </span>
                               <p>{review.providerResponse}</p>
                             </div>
@@ -395,7 +390,7 @@ export default function ProviderPage() {
                   ) : (
                     <div className="service-empty">
                       <i className="pi pi-comment" />
-                      <p>No reviews yet.</p>
+                      <p>{t('No reviews yet.')}</p>
                     </div>
                   )}
                 </TabPanel>

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { Button } from 'primereact/button';
 import { Rating } from 'primereact/rating';
@@ -11,7 +11,24 @@ import { Skeleton } from 'primereact/skeleton';
 import { Toast } from 'primereact/toast';
 import { useAppSelector } from '../../store/hooks';
 import { servicesApi, bookingsApi, favoritesApi, availabilityApi } from '../../api/client';
-import { Service, ServicePackage, Review } from '../../types';
+import { PriceType, Service, ServicePackage, Review } from '../../types';
+import { Dropdown } from 'primereact/dropdown';
+import { InputNumber } from 'primereact/inputnumber';
+import { capacityLabel, priceLabel } from '../../utils/pricing';
+import { apiErrorMessage } from '../../utils/bookingStatus';
+import {
+  BookingIntent,
+  EVENT_TYPE_OPTIONS,
+  EventType,
+  saveBookingIntent,
+  takeBookingIntent,
+} from '../../utils/bookingIntent';
+
+const REVIEWS_PAGE_SIZE = 10;
+import { reviewerName } from '../../utils/reviews';
+import { cancellationPolicy } from '../../utils/policies';
+import { formatTND, parseLocalDate, toLocalDateString, formatDate, formatAmount } from '../../utils/format';
+import { t, tn } from '../../i18n';
 
 export default function ServiceDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -19,25 +36,33 @@ export default function ServiceDetailPage() {
   const location = useLocation();
   const toast = useRef<Toast>(null);
   const { isAuthenticated } = useAppSelector((state) => state.auth);
-
   const [service, setService] = useState<Service | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
-  const [blockedDates, setBlockedDates] = useState<Date[]>([]);
+  // Unavailable days per month ("YYYY-MM" -> dates), loaded as the user
+  // browses the calendar.
+  const [unavailableByMonth, setUnavailableByMonth] = useState<Record<string, Date[]>>({});
+  const [viewDate, setViewDate] = useState<Date>(new Date());
+  const requestedMonths = useRef<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [isFavorite, setIsFavorite] = useState(false);
-
   // Booking state
   const [bookingDialogVisible, setBookingDialogVisible] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [selectedPackages, setSelectedPackages] = useState<string[]>([]);
   const [bookingNotes, setBookingNotes] = useState('');
+  const [guestCount, setGuestCount] = useState<number | null>(null);
+  const [eventType, setEventType] = useState<EventType>('wedding');
+  const [startTime, setStartTime] = useState('');
+  const [endTime, setEndTime] = useState('');
   const [bookingLoading, setBookingLoading] = useState(false);
+  const [reviewPage, setReviewPage] = useState(1);
+  const [hasMoreReviews, setHasMoreReviews] = useState(false);
+  const bookingPanelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (id) {
       loadService();
       loadReviews();
-      loadAvailability();
       if (isAuthenticated) {
         checkFavorite();
       }
@@ -53,6 +78,7 @@ export default function ServiceDetailPage() {
         return;
       }
       setService(svc);
+      restoreIntent(svc);
     } catch (error) {
       console.error('Failed to load service', error);
       navigate('/404');
@@ -61,68 +87,63 @@ export default function ServiceDetailPage() {
     }
   };
 
-  const loadReviews = async () => {
+  const loadReviews = async (page = 1) => {
     try {
-      const response = await servicesApi.getReviews(id!);
-      setReviews(response.data.data?.reviews || []);
+      const response = await servicesApi.getReviews(id!, page, REVIEWS_PAGE_SIZE);
+      const list: Review[] = response.data.data?.reviews || [];
+      setReviews((prev) => (page === 1 ? list : [...prev, ...list]));
+      setReviewPage(page);
+      setHasMoreReviews(list.length === REVIEWS_PAGE_SIZE);
     } catch (error) {
       console.error('Failed to load reviews', error);
     }
   };
 
-  const loadAvailability = async () => {
-    try {
-      const now = new Date();
-      const horizonEnd = new Date(now);
-      horizonEnd.setDate(now.getDate() + 180);
-
-      const [scheduleRes, blockedRes] = await Promise.all([
-        servicesApi.getAvailability(id!),
-        availabilityApi.getPublicBlockedDates(
-          id!,
-          now.toISOString(),
-          horizonEnd.toISOString(),
-        ),
-      ]);
-
-      const schedule = scheduleRes.data.data?.schedule || [];
-
-      // Always honor explicit blocked dates from the provider.
-      const explicitBlocks: Date[] = (
-        blockedRes.data.data?.blockedDates || []
-      ).map((b: { date: string }) => new Date(b.date));
-
-      const blockedSet = new Set(
-        explicitBlocks.map((d) => d.toISOString().slice(0, 10)),
-      );
-
-      // If the provider has set a weekly schedule, also block days-of-week
-      // that aren't in that schedule. Otherwise leave all other days open.
-      const hasSchedule = Array.isArray(schedule) && schedule.length > 0;
-      const scheduledDays = new Set<number>(
-        hasSchedule
-          ? schedule
-              .filter((s: { isAvailable: boolean }) => s.isAvailable)
-              .map((s: { dayOfWeek: number }) => s.dayOfWeek)
-          : [],
-      );
-
-      const blocked: Date[] = [...explicitBlocks];
-      if (hasSchedule) {
-        for (let i = 0; i < 180; i++) {
-          const d = new Date(now);
-          d.setDate(now.getDate() + i);
-          const iso = d.toISOString().slice(0, 10);
-          if (blockedSet.has(iso)) continue;
-          if (!scheduledDays.has(d.getDay())) blocked.push(new Date(d));
-        }
+  const loadMonthAvailability = useCallback(
+    async (month: Date) => {
+      if (!id) return;
+      const key = `${month.getFullYear()}-${month.getMonth() + 1}`;
+      try {
+        const response = await availabilityApi.getAvailableDates(
+          id,
+          month.getMonth() + 1,
+          month.getFullYear(),
+        );
+        const dates: { date: string; available: boolean }[] =
+          response.data.data?.dates || [];
+        const unavailable = dates
+          .filter((d) => !d.available)
+          .map((d) => parseLocalDate(d.date));
+        setUnavailableByMonth((prev) => ({ ...prev, [key]: unavailable }));
+      } catch (error) {
+        console.error('Failed to load availability', error);
       }
-      setBlockedDates(blocked);
-    } catch (error) {
-      console.error('Failed to load availability', error);
-      setBlockedDates([]);
-    }
-  };
+    },
+    [id],
+  );
+
+  // A different service starts with an empty availability cache.
+  useEffect(() => {
+    setUnavailableByMonth({});
+    requestedMonths.current = new Set();
+  }, [id]);
+
+  // Load the month on screen and the next one (the inline calendar can show
+  // trailing days of the following month).
+  useEffect(() => {
+    const months = [
+      new Date(viewDate.getFullYear(), viewDate.getMonth(), 1),
+      new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1),
+    ];
+    months.forEach((m) => {
+      const key = `${m.getFullYear()}-${m.getMonth() + 1}`;
+      if (requestedMonths.current.has(key)) return;
+      requestedMonths.current.add(key);
+      loadMonthAvailability(m);
+    });
+  }, [viewDate, loadMonthAvailability]);
+
+  const disabledDates = Object.values(unavailableByMonth).flat();
 
   const checkFavorite = async () => {
     try {
@@ -142,57 +163,113 @@ export default function ServiceDetailPage() {
       if (isFavorite) {
         await favoritesApi.remove(id!);
         setIsFavorite(false);
-        toast.current?.show({ severity: 'info', summary: 'Removed from favorites' });
+        toast.current?.show({ severity: 'info', summary: t('Removed from favorites') });
       } else {
         await favoritesApi.add(id!);
         setIsFavorite(true);
-        toast.current?.show({ severity: 'success', summary: 'Added to favorites' });
+        toast.current?.show({ severity: 'success', summary: t('Added to favorites') });
       }
     } catch (error) {
-      toast.current?.show({ severity: 'error', summary: 'Action failed' });
+      toast.current?.show({ severity: 'error', summary: t('Action failed') });
     }
+  };
+
+  /** The selection, saved across login so the couple doesn't start over. */
+  const currentIntent = (): BookingIntent => ({
+    serviceId: id!,
+    date: selectedDate ? toLocalDateString(selectedDate) : null,
+    packages: selectedPackages,
+    notes: bookingNotes,
+    guestCount,
+    eventType,
+    startTime,
+    endTime,
+  });
+
+  const restoreIntent = (svc: Service) => {
+    const intent = takeBookingIntent(svc.id);
+    if (!intent) return;
+    if (intent.date) setSelectedDate(parseLocalDate(intent.date));
+    setSelectedPackages(intent.packages.filter((pkgId) => svc.packages?.some((p) => p.id === pkgId)));
+    setBookingNotes(intent.notes);
+    setGuestCount(intent.guestCount);
+    setEventType(intent.eventType);
+    setStartTime(intent.startTime);
+    setEndTime(intent.endTime);
+    if (intent.date) setBookingDialogVisible(true);
+  };
+
+  const goToLogin = () => {
+    saveBookingIntent(currentIntent());
+    navigate('/login', { state: { from: location, reason: 'booking' } });
+  };
+
+  const isHourly = service?.priceType === PriceType.HOURLY;
+
+  const validateBooking = (): string | null => {
+    if (!selectedDate) return t('Choose a date');
+    if (service?.capacityMax && guestCount && guestCount > service.capacityMax)
+      return t('This service hosts up to {{max}} guests', { max: service.capacityMax });
+    if (service?.capacityMin && guestCount && guestCount < service.capacityMin)
+      return t('This service requires at least {{min}} guests', { min: service.capacityMin });
+    if (isHourly && (!startTime || !endTime)) return t('Choose a start and end time');
+    if (startTime && endTime && endTime <= startTime) return t('The end time must be after the start time');
+    return null;
   };
 
   const handleBooking = async () => {
     if (!isAuthenticated) {
-      navigate('/login', { state: { from: location } });
+      goToLogin();
       return;
     }
-    if (!selectedDate) {
-      toast.current?.show({ severity: 'warn', summary: 'Please select a date' });
+    const problem = validateBooking();
+    if (problem) {
+      toast.current?.show({ severity: 'warn', summary: problem });
       return;
     }
 
     setBookingLoading(true);
     try {
-      const yyyy = selectedDate.getFullYear();
-      const mm = String(selectedDate.getMonth() + 1).padStart(2, '0');
-      const dd = String(selectedDate.getDate()).padStart(2, '0');
       const payload: Record<string, unknown> = {
         serviceId: id!,
-        eventDate: `${yyyy}-${mm}-${dd}`,
+        eventDate: toLocalDateString(selectedDate!),
+        eventType,
       };
-      if (selectedPackages[0]) payload.packageId = selectedPackages[0];
+      if (selectedPackages.length > 0) payload.packageIds = selectedPackages;
       if (bookingNotes.trim()) payload.notes = bookingNotes.trim();
-      await bookingsApi.create(payload);
-      toast.current?.show({ severity: 'success', summary: 'Booking request sent!' });
+      if (guestCount) payload.guestCount = guestCount;
+      if (startTime && endTime) {
+        payload.startTime = startTime;
+        payload.endTime = endTime;
+      }
+      const response = await bookingsApi.create(payload);
       setBookingDialogVisible(false);
-      navigate('/account/bookings');
-    } catch (error: any) {
-      console.error('Booking failed:', error.response?.data || error);
-      const errList: string[] | undefined = error.response?.data?.errors;
-      const detail = errList && errList.length > 0
-        ? errList.join(' • ')
-        : error.response?.data?.message || 'Please try again';
+      navigate(`/account/bookings/${response.data.data.booking.id}/requested`);
+    } catch (error) {
+      const errList = (error as { response?: { data?: { errors?: string[] } } })?.response?.data?.errors;
       toast.current?.show({
         severity: 'error',
-        summary: 'Booking failed',
-        detail,
+        summary: t('Booking failed'),
+        detail: errList?.length ? errList.join(' • ') : apiErrorMessage(error, 'Please try again'),
       });
     } finally {
       setBookingLoading(false);
     }
   };
+
+  const contactProvider = () => {
+    const params = new URLSearchParams({ provider: service!.provider!.id, service: service!.id });
+    if (selectedDate) params.set('date', toLocalDateString(selectedDate));
+    const target = `/account/messages?${params.toString()}`;
+    if (!isAuthenticated) {
+      navigate('/login', { state: { from: { pathname: '/account/messages', search: `?${params.toString()}` } } });
+      return;
+    }
+    navigate(target);
+  };
+
+  const scrollToBooking = () =>
+    bookingPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   const calculateTotalPrice = () => {
     let total = Number(service?.basePrice ?? 0);
@@ -207,7 +284,7 @@ export default function ServiceDetailPage() {
     return (
       <img
         src={item.url}
-        alt="Service"
+        alt={service ? t('{{name}}, photo', { name: service.name }) : t('Service photo')}
         style={{ width: '100%', maxHeight: '500px', objectFit: 'cover' }}
       />
     );
@@ -217,7 +294,7 @@ export default function ServiceDetailPage() {
     return (
       <img
         src={item.url}
-        alt="Service thumbnail"
+        alt=""
         style={{ width: '80px', height: '60px', objectFit: 'cover' }}
       />
     );
@@ -244,9 +321,9 @@ export default function ServiceDetailPage() {
   if (!service) {
     return (
       <div className="container py-4 text-center">
-        <h2>Service not found</h2>
+        <h2>{t('Service not found')}</h2>
         <Link to="/search">
-          <Button label="Browse Services" />
+          <Button label={t('Browse Services')} />
         </Link>
       </div>
     );
@@ -265,9 +342,9 @@ export default function ServiceDetailPage() {
       <div className="container">
         {/* Breadcrumb */}
         <nav className="service-breadcrumb">
-          <Link to="/">Home</Link>
+          <Link to="/">{t('Home')}</Link>
           <i className="pi pi-chevron-right" />
-          <Link to="/search">Services</Link>
+          <Link to="/search">{t('Services')}</Link>
           {service.category?.name && (
             <>
               <i className="pi pi-chevron-right" />
@@ -318,34 +395,35 @@ export default function ServiceDetailPage() {
                     )}
                     <span className="service-meta-item">
                       <Rating value={Number(service.avgRating) || 0} readOnly cancel={false} />
-                      <span>({service.reviewCount || 0} reviews)</span>
+                      <span>({tn('{{count}} review', '{{count}} reviews', service.reviewCount || 0)})</span>
                     </span>
                   </div>
                 </div>
                 <Button
                   icon={isFavorite ? 'pi pi-heart-fill' : 'pi pi-heart'}
                   className={`service-fav-btn p-button-rounded ${isFavorite ? 'p-button-danger' : 'p-button-outlined'}`}
-                  tooltip={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+                  tooltip={isFavorite ? t('Remove from favorites') : t('Add to favorites')}
                   tooltipOptions={{ position: 'left' }}
                   onClick={toggleFavorite}
-                />
+        aria-label={isFavorite ? t('Remove from favorites') : t('Add to favorites')}
+      />
               </div>
 
               <TabView>
-                <TabPanel header="Description">
+                <TabPanel header={t('Description')}>
                   <div className="service-section">
                     {service.description ? (
                       <p>{service.description}</p>
                     ) : (
                       <div className="service-empty">
                         <i className="pi pi-align-left" />
-                        <p>No description provided.</p>
+                        <p>{t('No description provided.')}</p>
                       </div>
                     )}
                   </div>
                 </TabPanel>
 
-                <TabPanel header={`Packages (${service.packages?.length ?? 0})`}>
+                <TabPanel header={t('Packages ({{count}})', { count: service.packages?.length ?? 0 })}>
                   {service.packages && service.packages.length > 0 ? (
                     <div className="service-package-grid">
                       {service.packages.map((pkg: ServicePackage) => (
@@ -355,7 +433,7 @@ export default function ServiceDetailPage() {
                             <p className="service-package-desc">{pkg.description}</p>
                           )}
                           <p className="service-package-price">
-                            +{Number(pkg.price).toLocaleString()} TND
+                            +{formatTND(pkg.price)}
                           </p>
                         </div>
                       ))}
@@ -363,12 +441,12 @@ export default function ServiceDetailPage() {
                   ) : (
                     <div className="service-empty">
                       <i className="pi pi-box" />
-                      <p>No additional packages available.</p>
+                      <p>{t('No additional packages available.')}</p>
                     </div>
                   )}
                 </TabPanel>
 
-                <TabPanel header={`Reviews (${reviews.length})`}>
+                <TabPanel header={t('Reviews ({{count}})', { count: service.reviewCount || reviews.length })}>
                   {reviews.length > 0 ? (
                     <div>
                       {reviews.map((review) => (
@@ -380,10 +458,13 @@ export default function ServiceDetailPage() {
                               </div>
                               <div>
                                 <div className="service-review-name">
-                                  {review.client?.firstName} {review.client?.lastName}
+                                  {reviewerName(review.client)}
+                                  <span className="review-verified" title={t('Written after a booking completed on WeddingBook')}>
+                                    <i className="pi pi-verified" aria-hidden="true" /> {t('Verified booking')}
+                                  </span>
                                 </div>
                                 <span className="service-review-date">
-                                  {new Date(review.createdAt).toLocaleDateString()}
+                                  {formatDate(review.createdAt)}
                                 </span>
                               </div>
                             </div>
@@ -395,18 +476,25 @@ export default function ServiceDetailPage() {
                           {review.providerResponse && (
                             <div className="service-review-response">
                               <span className="service-review-response-label">
-                                Provider response
+                                {t('Provider response')}
                               </span>
                               <p>{review.providerResponse}</p>
                             </div>
                           )}
                         </div>
                       ))}
+                      {hasMoreReviews && (
+                        <Button
+                          label={t('Load more reviews')}
+                          className="p-button-text w-full"
+                          onClick={() => loadReviews(reviewPage + 1)}
+                        />
+                      )}
                     </div>
                   ) : (
                     <div className="service-empty">
                       <i className="pi pi-comment" />
-                      <p>No reviews yet.</p>
+                      <p>{t('No reviews yet.')}</p>
                     </div>
                   )}
                 </TabPanel>
@@ -416,30 +504,36 @@ export default function ServiceDetailPage() {
 
           {/* Right column - booking sidebar */}
           <div className="col-12 lg:col-4">
-            <div className="service-booking">
+            <div className="service-booking" ref={bookingPanelRef} id="booking-panel">
               <div className="service-booking-price">
-                <span className="service-booking-price-label">Starting from</span>
-                <p className="service-booking-price-value">
-                  {Number(service.basePrice ?? 0).toLocaleString()}
-                  <small>TND</small>
-                </p>
+                <span className="service-booking-price-label">
+                  {service.priceType === PriceType.CUSTOM ? t('Price') : t('Starting from')}
+                </span>
+                <p className="service-booking-price-value">{priceLabel(service)}</p>
+                {capacityLabel(service) && (
+                  <span className="service-booking-capacity">
+                    <i className="pi pi-users" aria-hidden="true" /> {capacityLabel(service)}
+                  </span>
+                )}
               </div>
 
               <div className="service-booking-section">
-                <label className="service-booking-label">Select a date</label>
-                <Calendar
+                <label htmlFor="select-a-date" className="service-booking-label">{t('Select a date')}</label>
+                <Calendar inputId="select-a-date"
                   value={selectedDate}
                   onChange={(e) => setSelectedDate((e.value as Date) ?? null)}
                   inline
                   minDate={new Date()}
-                  disabledDates={blockedDates}
+                  viewDate={viewDate}
+                  onViewDateChange={(e) => setViewDate(e.value as Date)}
+                  disabledDates={disabledDates}
                   className="service-booking-calendar w-full"
                 />
               </div>
 
               {service.packages && service.packages.length > 0 && (
-                <div className="service-booking-section">
-                  <label className="service-booking-label">Add-ons</label>
+                <div className="service-booking-section" role="group" aria-labelledby="addons-label">
+                  <span id="addons-label" className="service-booking-label">{t('Add-ons')}</span>
                   {service.packages.map((pkg: ServicePackage) => {
                     const active = selectedPackages.includes(pkg.id);
                     return (
@@ -447,7 +541,15 @@ export default function ServiceDetailPage() {
                         key={pkg.id}
                         className={`service-addon ${active ? 'service-addon--active' : ''}`}
                         onClick={() => toggleAddon(pkg.id)}
-                        role="button"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            toggleAddon(pkg.id);
+                          }
+                        }}
+                        role="checkbox"
+                        aria-checked={active}
+                        tabIndex={0}
                       >
                         <i
                           className={active ? 'pi pi-check-circle text-primary' : 'pi pi-circle'}
@@ -455,7 +557,7 @@ export default function ServiceDetailPage() {
                         />
                         <span className="service-addon-name">{pkg.name}</span>
                         <span className="service-addon-price">
-                          +{Number(pkg.price).toLocaleString()}
+                          +{formatAmount(pkg.price)}
                         </span>
                       </div>
                     );
@@ -464,42 +566,54 @@ export default function ServiceDetailPage() {
               )}
 
               <div className="service-booking-total">
-                <span className="service-booking-total-label">Total</span>
+                <span className="service-booking-total-label">{t('Total')}</span>
                 <span className="service-booking-total-value">
-                  {calculateTotalPrice().toLocaleString()} TND
+                  {formatTND(calculateTotalPrice())}
                 </span>
               </div>
 
               <Button
-                label="Book Now"
+                label={selectedDate ? t('Request this date') : t('Choose a date to continue')}
                 icon="pi pi-calendar-plus"
                 className="w-full mb-2"
                 onClick={() => setBookingDialogVisible(true)}
                 disabled={!selectedDate}
               />
+              <p className="service-booking-reassure">
+                <i className="pi pi-shield" aria-hidden="true" /> {t('No payment now. The provider confirms first.')}
+              </p>
 
               <Button
-                label="Contact Provider"
+                label={t('Contact provider')}
                 icon="pi pi-comments"
                 className="w-full p-button-outlined"
-                onClick={() => {
-                  if (!isAuthenticated) {
-                    navigate('/login', { state: { from: location } });
-                    return;
-                  }
-                  navigate(`/account/messages?provider=${service.provider?.id}`);
-                }}
+                onClick={contactProvider}
               />
 
-              <Link to={`/providers/${service.provider?.id}`} className="service-provider-card">
+              <Link to={`/providers/${service.provider?.slug || service.provider?.id}`} className="service-provider-card">
                 <div className="service-provider-avatar">
                   {service.provider?.businessName?.charAt(0) || 'P'}
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <p className="service-provider-name">{service.provider?.businessName}</p>
-                  <p className="service-provider-link">View profile</p>
+                  <p className="service-provider-name">
+                    {service.provider?.businessName}
+                    {service.provider?.isVerified && (
+                      <i className="pi pi-verified text-primary ml-1" title={t('Verified by WeddingBook')} aria-label={t('Verified')} />
+                    )}
+                  </p>
+                  <p className="service-provider-meta">
+                    {Number(service.provider?.avgRating) > 0 && (
+                      <>
+                        <i className="pi pi-star-fill text-yellow-500" aria-hidden="true" />{' '}
+                        {Number(service.provider?.avgRating).toFixed(1)} ({service.provider?.reviewCount}) ·{' '}
+                      </>
+                    )}
+                    {service.provider?.createdAt &&
+                      t('On WeddingBook since {{year}}', { year: new Date(service.provider.createdAt).getFullYear() })}
+                  </p>
+                  <p className="service-provider-link">{t('View profile')}</p>
                 </div>
-                <i className="pi pi-chevron-right text-color-secondary" />
+                <i className="pi pi-chevron-right text-color-secondary" aria-hidden="true" />
               </Link>
             </div>
           </div>
@@ -507,22 +621,34 @@ export default function ServiceDetailPage() {
       </div>
 
       {/* Confirm Booking Dialog */}
+      {/* Sticky booking bar (phones) */}
+      <div className="service-mobile-bar" role="region" aria-label={t('Book this service')}>
+        <div>
+          <strong>{priceLabel(service)}</strong>
+          {selectedDate && <span className="text-sm text-color-secondary">{formatDate(selectedDate)}</span>}
+        </div>
+        <Button
+          label={selectedDate ? t('Request') : t('Check availability')}
+          onClick={selectedDate ? () => setBookingDialogVisible(true) : scrollToBooking}
+        />
+      </div>
+
       <Dialog
-        header="Confirm your booking"
+        header={t('Confirm your booking')}
         visible={bookingDialogVisible}
         onHide={() => setBookingDialogVisible(false)}
         style={{ width: '500px' }}
         footer={
           <>
             <Button
-              label="Cancel"
+              label={t('Cancel')}
               icon="pi pi-times"
               onClick={() => setBookingDialogVisible(false)}
               className="p-button-text"
             />
             <Button
-              label="Confirm booking"
-              icon="pi pi-check"
+              label={isAuthenticated ? t('Send request') : t('Log in to send request')}
+              icon={isAuthenticated ? 'pi pi-send' : 'pi pi-sign-in'}
               onClick={handleBooking}
               loading={bookingLoading}
             />
@@ -534,41 +660,102 @@ export default function ServiceDetailPage() {
             <p className="confirm-booking-summary-title">{service.name}</p>
             <div className="confirm-booking-summary-row">
               <i className="pi pi-calendar" />
-              {selectedDate?.toLocaleDateString(undefined, {
-                year: 'numeric',
-                month: 'short',
-                day: 'numeric',
-              })}
+              {selectedDate && formatDate(selectedDate, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
             </div>
-            {selectedPackages.length > 0 && (
-              <div className="confirm-booking-summary-row">
-                <i className="pi pi-plus-circle" />
-                {selectedPackages.length} add-on{selectedPackages.length > 1 ? 's' : ''} selected
-              </div>
+          </div>
+
+          <div className="confirm-booking-lines">
+            <div className="confirm-booking-line">
+              <span>{service.name}</span>
+              <span>{formatTND(service.basePrice)}</span>
+            </div>
+            {service.packages
+              ?.filter((pkg) => selectedPackages.includes(pkg.id))
+              .map((pkg) => (
+                <div key={pkg.id} className="confirm-booking-line">
+                  <span>
+                    <i className="pi pi-plus-circle" /> {pkg.name}
+                  </span>
+                  <span>+{formatTND(pkg.price)}</span>
+                </div>
+              ))}
+          </div>
+
+          <div className="grid formgrid">
+            <div className="col-12 sm:col-6 field">
+              <label htmlFor="event-type" className="service-booking-label">{t('Occasion')}</label>
+              <Dropdown
+                inputId="event-type"
+                value={eventType}
+                options={EVENT_TYPE_OPTIONS}
+                onChange={(e) => setEventType(e.value)}
+                className="w-full"
+              />
+            </div>
+            <div className="col-12 sm:col-6 field">
+              <label htmlFor="guests" className="service-booking-label">{t('Guests')}</label>
+              <InputNumber
+                inputId="guests"
+                value={guestCount}
+                onValueChange={(e) => setGuestCount(e.value ?? null)}
+                min={1}
+                max={service.capacityMax ?? undefined}
+                placeholder={capacityLabel(service) ?? t('Approximate number')}
+                className="w-full"
+              />
+            </div>
+            {isHourly && (
+              <>
+                <div className="col-6 field">
+                  <label htmlFor="start-time" className="service-booking-label">{t('From')}</label>
+                  <input
+                    id="start-time"
+                    type="time"
+                    className="p-inputtext p-component w-full"
+                    value={startTime}
+                    onChange={(e) => setStartTime(e.target.value)}
+                  />
+                </div>
+                <div className="col-6 field">
+                  <label htmlFor="end-time" className="service-booking-label">{t('To')}</label>
+                  <input
+                    id="end-time"
+                    type="time"
+                    className="p-inputtext p-component w-full"
+                    value={endTime}
+                    onChange={(e) => setEndTime(e.target.value)}
+                  />
+                </div>
+              </>
             )}
           </div>
 
           <div className="field">
-            <label className="service-booking-label">Notes for provider</label>
+            <label htmlFor="booking-notes" className="service-booking-label">{t('Notes for provider')}</label>
             <InputTextarea
+              id="booking-notes"
               value={bookingNotes}
               onChange={(e) => setBookingNotes(e.target.value)}
               rows={3}
               className="w-full"
-              placeholder="Any special requests or details..."
+              placeholder={t('Any special requests or details...')}
             />
           </div>
 
           <div className="confirm-booking-total">
-            <span className="confirm-booking-total-label">Total amount</span>
+            <span className="confirm-booking-total-label">{t('Total amount')}</span>
             <span className="confirm-booking-total-value">
-              {calculateTotalPrice().toLocaleString()} TND
+              {formatTND(calculateTotalPrice())}
             </span>
           </div>
 
           <p className="confirm-booking-note">
-            By confirming, you agree to our terms of service. A deposit may be required to
-            complete the booking.
+            <strong>{t('Cancellation ({{policy}}):', { policy: cancellationPolicy(service.provider?.cancellationPolicy).label })}</strong>{' '}
+            {cancellationPolicy(service.provider?.cancellationPolicy).summary}
+          </p>
+
+          <p className="confirm-booking-note">
+            {t('By confirming, you agree to our terms of service. A deposit may be required to complete the booking.')}
           </p>
         </div>
       </Dialog>
