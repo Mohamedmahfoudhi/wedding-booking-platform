@@ -14,26 +14,26 @@ import { billingApi, providerServicesApi } from '../../api/client';
 import { BillingOverview, Service, SubscriptionPlan, VendorInvoice } from '../../types';
 import { formatDate, formatTND, toLocalDateString } from '../../utils/format';
 import { apiErrorMessage } from '../../utils/bookingStatus';
+import { t, tn } from '../../i18n';
 
 const INVOICE_STATUS: Record<string, { label: string; severity: 'warning' | 'success' | 'secondary' }> = {
-  pending: { label: 'To pay', severity: 'warning' },
-  paid: { label: 'Paid', severity: 'success' },
-  cancelled: { label: 'Cancelled', severity: 'secondary' },
+  pending: { label: t('To pay'), severity: 'warning' },
+  paid: { label: t('Paid'), severity: 'success' },
+  cancelled: { label: t('Cancelled'), severity: 'secondary' },
 };
-
-const limitText = (value: number | null, noun: string) =>
-  value == null ? `Unlimited ${noun}s` : `${value} ${noun}${value > 1 ? 's' : ''}`;
 
 function planFeatures(plan: SubscriptionPlan): string[] {
   const features = [
-    limitText(plan.maxServices, 'service'),
+    plan.maxServices == null
+      ? t('Unlimited services')
+      : tn('{{count}} service', '{{count}} services', plan.maxServices),
     plan.maxPhotosPerService == null
-      ? 'Unlimited photos'
-      : `${plan.maxPhotosPerService} photos per service`,
+      ? t('Unlimited photos')
+      : tn('{{count}} photo per service', '{{count}} photos per service', plan.maxPhotosPerService),
   ];
-  if (plan.searchBoost >= 2) features.push('Top placement in search');
-  else if (plan.searchBoost === 1) features.push('Boosted in search');
-  else features.push('Standard search placement');
+  if (plan.searchBoost >= 2) features.push(t('Top placement in search'));
+  else if (plan.searchBoost === 1) features.push(t('Boosted in search'));
+  else features.push(t('Standard search placement'));
   return features;
 }
 
@@ -65,7 +65,7 @@ export default function ProviderBilling() {
     } catch (error) {
       toast.current?.show({
         severity: 'error',
-        summary: 'Error',
+        summary: t('Error'),
         detail: apiErrorMessage(error, 'Failed to load billing'),
       });
     } finally {
@@ -93,7 +93,7 @@ export default function ProviderBilling() {
     } catch (error) {
       toast.current?.show({
         severity: 'error',
-        summary: 'Error',
+        summary: t('Error'),
         detail: apiErrorMessage(error, 'Could not create the invoice'),
       });
     } finally {
@@ -105,8 +105,8 @@ export default function ProviderBilling() {
     if (!featuredService || !featuredStart) {
       toast.current?.show({
         severity: 'warn',
-        summary: 'Missing information',
-        detail: 'Choose a service and a start date',
+        summary: t('Missing information'),
+        detail: t('Choose a service and a start date'),
       });
       return;
     }
@@ -125,7 +125,7 @@ export default function ProviderBilling() {
     } catch (error) {
       toast.current?.show({
         severity: 'error',
-        summary: 'Error',
+        summary: t('Error'),
         detail: apiErrorMessage(error, 'Could not create the invoice'),
       });
     } finally {
@@ -135,18 +135,18 @@ export default function ProviderBilling() {
 
   const cancelInvoice = (invoice: VendorInvoice) =>
     confirmDialog({
-      header: 'Cancel invoice',
-      message: `Cancel invoice ${invoice.number} (${invoice.description})?`,
+      header: t('Cancel invoice'),
+      message: t('Cancel invoice {{number}} ({{description}})?', { number: invoice.number, description: invoice.description }),
       icon: 'pi pi-exclamation-triangle',
       accept: async () => {
         try {
           await billingApi.cancelInvoice(invoice.id);
-          toast.current?.show({ severity: 'success', summary: 'Invoice cancelled' });
+          toast.current?.show({ severity: 'success', summary: t('Invoice cancelled') });
           load();
         } catch (error) {
           toast.current?.show({
             severity: 'error',
-            summary: 'Error',
+            summary: t('Error'),
             detail: apiErrorMessage(error, 'Could not cancel the invoice'),
           });
         }
@@ -176,20 +176,20 @@ export default function ProviderBilling() {
       <section className="dashboard-panel mb-3" aria-labelledby="current-plan-title">
         <div className="flex flex-column md:flex-row md:align-items-center md:justify-content-between gap-3">
           <div>
-            <p className="billing-eyebrow">Current plan</p>
+            <p className="billing-eyebrow">{t('Current plan')}</p>
             <h2 id="current-plan-title" className="text-2xl font-bold m-0">
               {plan.name}
             </h2>
             <p className="text-color-secondary m-0 mt-1">
               {planExpiresAt
-                ? `Active until ${formatDate(planExpiresAt, { day: 'numeric', month: 'long', year: 'numeric' })}`
-                : 'Free forever'}
+                ? t('Active until {{date}}', { date: formatDate(planExpiresAt, { day: 'numeric', month: 'long', year: 'numeric' }) })
+                : t('Free forever')}
             </p>
           </div>
           <div className="billing-usage">
             <span className="text-sm">
-              Services: <strong>{usage.services}</strong>
-              {usage.maxServices != null ? ` of ${usage.maxServices}` : ' (unlimited)'}
+              {t('Services:')} <strong>{usage.services}</strong>
+              {usage.maxServices != null ? ` ${t('of {{max}}', { max: usage.maxServices })}` : ` ${t('(unlimited)')}`}
             </span>
             {usage.maxServices != null && (
               <ProgressBar
@@ -197,7 +197,7 @@ export default function ProviderBilling() {
                 showValue={false}
                 style={{ height: 6 }}
                 color={usagePercent >= 100 ? '#d97706' : undefined}
-                aria-label={`${usage.services} of ${usage.maxServices} services used`}
+                aria-label={t('{{used}} of {{max}} services used', { used: usage.services, max: usage.maxServices })}
               />
             )}
           </div>
@@ -206,11 +206,10 @@ export default function ProviderBilling() {
           <div className="billing-notice mt-3" role="status">
             <i className="pi pi-info-circle" aria-hidden="true" />
             <span>
-              {pendingInvoices.length} invoice{pendingInvoices.length > 1 ? 's' : ''} waiting for
-              payment. Your purchase starts once our team confirms the payment.
+              {tn('{{count}} invoice waiting for payment. Your purchase starts once our team confirms the payment.', '{{count}} invoices waiting for payment. Your purchase starts once our team confirms the payment.', pendingInvoices.length)}
             </span>
             <Button
-              label="How to pay"
+              label={t('How to pay')}
               className="p-button-text p-button-sm"
               onClick={() => setCreatedInvoice(pendingInvoices[0])}
             />
@@ -220,7 +219,7 @@ export default function ProviderBilling() {
 
       {/* Plans */}
       <section className="mb-3" aria-labelledby="plans-title">
-        <h3 id="plans-title" className="billing-section-title">Plans</h3>
+        <h3 id="plans-title" className="billing-section-title">{t('Plans')}</h3>
         <div className="grid">
           {plans.map((p) => {
             const isCurrent = p.code === plan.code;
@@ -230,11 +229,11 @@ export default function ProviderBilling() {
                 <div className={`billing-plan ${isCurrent ? 'is-current' : ''}`}>
                   <div className="flex align-items-center justify-content-between">
                     <h4 className="m-0 text-lg">{p.name}</h4>
-                    {isCurrent && <Tag value="Current" severity="success" />}
+                    {isCurrent && <Tag value={t('Current')} severity="success" />}
                   </div>
                   <p className="billing-plan-price">
-                    {price > 0 ? formatTND(price) : 'Free'}
-                    {price > 0 && <small> / month</small>}
+                    {formatTND(price)}
+                    <small> / month</small>
                   </p>
                   {p.description && <p className="text-color-secondary text-sm mt-0">{p.description}</p>}
                   <ul className="billing-plan-features">
@@ -246,7 +245,7 @@ export default function ProviderBilling() {
                   </ul>
                   {price > 0 && (
                     <Button
-                      label={isCurrent ? 'Renew' : `Choose ${p.name}`}
+                      label={isCurrent ? t('Renew') : t('Choose {{plan}}', { plan: p.name })}
                       className={`w-full ${isCurrent ? 'p-button-outlined' : ''}`}
                       onClick={() => {
                         setMonths(monthOptions.includes(3) ? 3 : monthOptions[0]);
@@ -263,30 +262,30 @@ export default function ProviderBilling() {
 
       {/* Featured placement */}
       <section className="dashboard-panel mb-3" aria-labelledby="featured-title">
-        <h3 id="featured-title" className="billing-section-title mt-0">Feature a service</h3>
+        <h3 id="featured-title" className="billing-section-title mt-0">{t('Feature a service')}</h3>
         <p className="text-color-secondary mt-0">
-          Featured services appear on the home page and first in search results.{' '}
-          {formatTND(featured.weeklyPrice)} per week.
+          {t('Featured services appear on the home page and first in search results.')}{' '}
+          {t('{{price}} per week.', { price: formatTND(featured.weeklyPrice) })}
         </p>
         {featurable.length === 0 ? (
           <p className="text-sm text-color-secondary m-0">
-            You need an approved, visible service to feature it.
+            {t('You need an approved, visible service to feature it.')}
           </p>
         ) : (
           <div className="grid formgrid align-items-end">
             <div className="col-12 md:col-5 field">
-              <label htmlFor="feat-service" className="services-form-label">Service</label>
+              <label htmlFor="feat-service" className="services-form-label">{t('Service')}</label>
               <Dropdown
                 inputId="feat-service"
                 value={featuredService}
                 options={featurable.map((s) => ({ label: s.name, value: s.id }))}
                 onChange={(e) => setFeaturedService(e.value)}
-                placeholder="Choose a service"
+                placeholder={t('Choose a service')}
                 className="w-full"
               />
             </div>
             <div className="col-6 md:col-3 field">
-              <label htmlFor="feat-start" className="services-form-label">Starting</label>
+              <label htmlFor="feat-start" className="services-form-label">{t('Starting')}</label>
               <Calendar
                 inputId="feat-start"
                 value={featuredStart}
@@ -298,7 +297,7 @@ export default function ProviderBilling() {
               />
             </div>
             <div className="col-6 md:col-2 field">
-              <label htmlFor="feat-weeks" className="services-form-label">Weeks</label>
+              <label htmlFor="feat-weeks" className="services-form-label">{t('Weeks')}</label>
               <Dropdown
                 inputId="feat-weeks"
                 value={featuredWeeks}
@@ -312,7 +311,7 @@ export default function ProviderBilling() {
             </div>
             <div className="col-12 md:col-2 field">
               <Button
-                label={`Request · ${formatTND(featured.weeklyPrice * featuredWeeks)}`}
+                label={t('Request · {{price}}', { price: formatTND(featured.weeklyPrice * featuredWeeks) })}
                 className="w-full"
                 onClick={requestFeatured}
                 loading={submitting}
@@ -324,19 +323,19 @@ export default function ProviderBilling() {
 
       {/* Invoices */}
       <section className="dashboard-panel" aria-labelledby="invoices-title">
-        <h3 id="invoices-title" className="billing-section-title mt-0">Invoices</h3>
+        <h3 id="invoices-title" className="billing-section-title mt-0">{t('Invoices')}</h3>
         <DataTable
           value={invoices}
-          responsiveLayout="scroll"
-          emptyMessage="No invoices yet."
+          responsiveLayout="stack" breakpoint="767.98px"
+          emptyMessage={t('No invoices yet.')}
           size="small"
         >
-          <Column field="number" header="Invoice" />
-          <Column field="description" header="Description" />
-          <Column header="Amount" body={(i: VendorInvoice) => formatTND(i.amount)} />
-          <Column header="Date" body={(i: VendorInvoice) => formatDate(i.createdAt)} />
+          <Column field="number" header={t('Invoice')} />
+          <Column field="description" header={t('Description')} />
+          <Column header={t('Amount')} body={(i: VendorInvoice) => formatTND(i.amount)} />
+          <Column header={t('Date')} body={(i: VendorInvoice) => formatDate(i.createdAt)} />
           <Column
-            header="Status"
+            header={t('Status')}
             body={(i: VendorInvoice) => (
               <Tag value={INVOICE_STATUS[i.status]?.label ?? i.status} severity={INVOICE_STATUS[i.status]?.severity} />
             )}
@@ -345,8 +344,8 @@ export default function ProviderBilling() {
             body={(i: VendorInvoice) =>
               i.status === 'pending' && (
                 <div className="flex gap-1 justify-content-end">
-                  <Button label="How to pay" className="p-button-text p-button-sm" onClick={() => setCreatedInvoice(i)} />
-                  <Button label="Cancel" className="p-button-text p-button-sm p-button-danger" onClick={() => cancelInvoice(i)} />
+                  <Button label={t('How to pay')} className="p-button-text p-button-sm" onClick={() => setCreatedInvoice(i)} />
+                  <Button label={t('Cancel')} className="p-button-text p-button-sm p-button-danger" onClick={() => cancelInvoice(i)} />
                 </div>
               )
             }
@@ -356,38 +355,38 @@ export default function ProviderBilling() {
 
       {/* Choose plan */}
       <Dialog
-        header={planDialog ? `${planDialog.name} plan` : ''}
+        header={planDialog ? t('{{plan}} plan', { plan: planDialog.name }) : ''}
         visible={planDialog !== null}
         onHide={() => setPlanDialog(null)}
         style={{ width: '420px' }}
         breakpoints={{ '480px': '95vw' }}
         footer={
           <div className="flex justify-content-end gap-2">
-            <Button label="Cancel" className="p-button-text" onClick={() => setPlanDialog(null)} />
-            <Button label="Create invoice" icon="pi pi-file" onClick={requestPlan} loading={submitting} />
+            <Button label={t('Cancel')} className="p-button-text" onClick={() => setPlanDialog(null)} />
+            <Button label={t('Create invoice')} icon="pi pi-file" onClick={requestPlan} loading={submitting} />
           </div>
         }
       >
         {planDialog && (
           <div className="flex flex-column gap-3">
             <div>
-              <label htmlFor="plan-months" className="services-form-label">Duration</label>
+              <label htmlFor="plan-months" className="services-form-label">{t('Duration')}</label>
               <Dropdown
                 inputId="plan-months"
                 value={months}
-                options={monthOptions.map((m) => ({ label: `${m} month${m > 1 ? 's' : ''}`, value: m }))}
+                options={monthOptions.map((m) => ({ label: tn('{{count}} month', '{{count}} months', m), value: m }))}
                 onChange={(e) => setMonths(e.value)}
                 className="w-full"
               />
             </div>
             <div className="flex justify-content-between font-semibold">
-              <span>Total</span>
+              <span>{t('Total')}</span>
               <span>{formatTND(Number(planDialog.priceMonthly) * months)}</span>
             </div>
             <p className="text-sm text-color-secondary m-0">
               {planDialog.code === plan.code
-                ? 'Renewing adds this time to your current end date.'
-                : 'The plan starts as soon as our team confirms your payment.'}
+                ? t('Renewing adds this time to your current end date.')
+                : t('The plan starts as soon as our team confirms your payment.')}
             </p>
           </div>
         )}
@@ -395,12 +394,12 @@ export default function ProviderBilling() {
 
       {/* Invoice created / how to pay */}
       <Dialog
-        header={createdInvoice ? `Invoice ${createdInvoice.number}` : ''}
+        header={createdInvoice ? t('Invoice {{number}}', { number: createdInvoice.number }) : ''}
         visible={createdInvoice !== null}
         onHide={() => setCreatedInvoice(null)}
         style={{ width: '480px' }}
         breakpoints={{ '520px': '95vw' }}
-        footer={<Button label="Done" onClick={() => setCreatedInvoice(null)} />}
+        footer={<Button label={t('Done')} onClick={() => setCreatedInvoice(null)} />}
       >
         {createdInvoice && (
           <div className="flex flex-column gap-3">
@@ -409,12 +408,12 @@ export default function ProviderBilling() {
               <strong>{formatTND(createdInvoice.amount)}</strong>
             </div>
             <div>
-              <p className="font-semibold mb-1 mt-0">How to pay</p>
+              <p className="font-semibold mb-1 mt-0">{t('How to pay')}</p>
               <p className="billing-instructions m-0">{overview.paymentInstructions}</p>
             </div>
             <p className="text-sm text-color-secondary m-0">
-              Mention <strong>{createdInvoice.number}</strong> with your payment. It starts as soon as
-              our team confirms it, and you'll get a notification.
+              {t('Mention this number with your payment:')} <strong>{createdInvoice.number}</strong>.{' '}
+              {t("It starts as soon as our team confirms it, and you'll get a notification.")}
             </p>
           </div>
         )}

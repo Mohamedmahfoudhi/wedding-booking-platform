@@ -21,6 +21,7 @@ import { Tag } from 'primereact/tag';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
 import { providersApi, usersApi, uploadApi, providerStripeApi } from '../../api/client';
 import { loadUser } from '../../store/slices/authSlice';
+import { t } from '../../i18n';
 
 interface ProfileData {
   businessName: string;
@@ -143,14 +144,14 @@ export default function ProviderSettings() {
       }));
       toast.current?.show({
         severity: 'success',
-        summary: 'Uploaded',
-        detail: 'Logo uploaded successfully',
+        summary: t('Uploaded'),
+        detail: t('Logo uploaded successfully'),
       });
     } catch (error) {
       toast.current?.show({
         severity: 'error',
-        summary: 'Error',
-        detail: 'Failed to upload logo',
+        summary: t('Error'),
+        detail: t('Failed to upload logo'),
       });
     }
   };
@@ -161,14 +162,14 @@ export default function ProviderSettings() {
       await providersApi.updateProfile({ ...profileData });
       toast.current?.show({
         severity: 'success',
-        summary: 'Saved',
-        detail: 'Profile updated successfully',
+        summary: t('Saved'),
+        detail: t('Profile updated successfully'),
       });
     } catch (error: any) {
       toast.current?.show({
         severity: 'error',
-        summary: 'Error',
-        detail: error.response?.data?.message || 'Failed to save profile',
+        summary: t('Error'),
+        detail: error.response?.data?.message || t('Failed to save profile'),
       });
     } finally {
       setSaving(false);
@@ -182,14 +183,14 @@ export default function ProviderSettings() {
       dispatch(loadUser());
       toast.current?.show({
         severity: 'success',
-        summary: 'Saved',
-        detail: 'Account updated successfully',
+        summary: t('Saved'),
+        detail: t('Account updated successfully'),
       });
     } catch (error: any) {
       toast.current?.show({
         severity: 'error',
-        summary: 'Error',
-        detail: error.response?.data?.message || 'Failed to save account',
+        summary: t('Error'),
+        detail: error.response?.data?.message || t('Failed to save account'),
       });
     } finally {
       setSaving(false);
@@ -200,8 +201,8 @@ export default function ProviderSettings() {
     if (passwordData.newPassword !== passwordData.confirmPassword) {
       toast.current?.show({
         severity: 'warn',
-        summary: 'Warning',
-        detail: 'Passwords do not match',
+        summary: t('Warning'),
+        detail: t('Passwords do not match'),
       });
       return;
     }
@@ -209,8 +210,8 @@ export default function ProviderSettings() {
     if (passwordData.newPassword.length < 8) {
       toast.current?.show({
         severity: 'warn',
-        summary: 'Warning',
-        detail: 'Password must be at least 8 characters',
+        summary: t('Warning'),
+        detail: t('Password must be at least 8 characters'),
       });
       return;
     }
@@ -224,14 +225,14 @@ export default function ProviderSettings() {
       setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
       toast.current?.show({
         severity: 'success',
-        summary: 'Success',
-        detail: 'Password changed successfully',
+        summary: t('Success'),
+        detail: t('Password changed successfully'),
       });
     } catch (error: any) {
       toast.current?.show({
         severity: 'error',
-        summary: 'Error',
-        detail: error.response?.data?.message || 'Failed to change password',
+        summary: t('Error'),
+        detail: error.response?.data?.message || t('Failed to change password'),
       });
     } finally {
       setSaving(false);
@@ -248,8 +249,8 @@ export default function ProviderSettings() {
     } catch (error) {
       toast.current?.show({
         severity: 'error',
-        summary: 'Error',
-        detail: 'Failed to connect Stripe',
+        summary: t('Error'),
+        detail: t('Failed to connect Stripe'),
       });
       setStripeLoading(false);
     }
@@ -268,11 +269,11 @@ export default function ProviderSettings() {
     <div>
       <Toast ref={toast} />
 
-      <h2 className="text-2xl font-bold mb-4">Settings</h2>
+      <h2 className="text-2xl font-bold mb-4">{t('Settings')}</h2>
 
       <div className="dashboard-panel">
       <TabView>
-        <TabPanel header="Business Profile">
+        <TabPanel header={t('Business Profile')}>
           <Card>
             <div className="grid">
               <div className="col-12 md:col-4 text-center">
@@ -280,7 +281,7 @@ export default function ProviderSettings() {
                   {profileData.logo ? (
                     <img
                       src={profileData.logo}
-                      alt="Business Logo"
+                      alt={t('Business Logo')}
                       className="border-circle"
                       style={{ width: '150px', height: '150px', objectFit: 'cover' }}
                     />
@@ -300,21 +301,21 @@ export default function ProviderSettings() {
                   maxFileSize={2000000}
                   customUpload
                   uploadHandler={handleLogoUpload}
-                  chooseLabel="Upload Logo"
+                  chooseLabel={t('Upload Logo')}
                   auto
                 />
 
-                <p className="font-medium mt-4 mb-2">Cover photo</p>
+                <p className="font-medium mt-4 mb-2">{t('Cover photo')}</p>
                 {profileData.coverImage ? (
                   <img
                     src={profileData.coverImage}
-                    alt="Profile cover"
+                    alt={t('Profile cover')}
                     className="w-full border-round mb-2"
                     style={{ aspectRatio: '3 / 1', objectFit: 'cover' }}
                   />
                 ) : (
                   <p className="text-sm text-color-secondary mt-0">
-                    A wide photo of your work, shown at the top of your public profile.
+                    {t('A wide photo of your work, shown at the top of your public profile.')}
                   </p>
                 )}
                 <FileUpload
@@ -326,19 +327,19 @@ export default function ProviderSettings() {
                     try {
                       const response = await uploadApi.upload(event.files[0]);
                       setProfileData((prev) => ({ ...prev, coverImage: response.data.data?.url ?? response.data.url }));
-                      toast.current?.show({ severity: 'success', summary: 'Cover uploaded', detail: 'Save your profile to publish it.' });
+                      toast.current?.show({ severity: 'success', summary: t('Cover uploaded'), detail: t('Save your profile to publish it.') });
                     } catch {
-                      toast.current?.show({ severity: 'error', summary: 'Error', detail: 'Failed to upload the cover photo' });
+                      toast.current?.show({ severity: 'error', summary: t('Error'), detail: t('Failed to upload the cover photo') });
                     }
                   }}
-                  chooseLabel={profileData.coverImage ? 'Change cover' : 'Upload cover'}
+                  chooseLabel={profileData.coverImage ? t('Change cover') : t('Upload cover')}
                   auto
                 />
               </div>
 
               <div className="col-12 md:col-8">
                 <div className="field mb-4">
-                  <label htmlFor="business-name" className="block font-medium mb-2">Business Name</label>
+                  <label htmlFor="business-name" className="block font-medium mb-2">{t('Business Name')}</label>
                   <InputText id="business-name"
                     value={profileData.businessName}
                     onChange={(e) => handleProfileChange('businessName', e.target.value)}
@@ -347,7 +348,7 @@ export default function ProviderSettings() {
                 </div>
 
                 <div className="field mb-4">
-                  <label htmlFor="description" className="block font-medium mb-2">Description</label>
+                  <label htmlFor="description" className="block font-medium mb-2">{t('Description')}</label>
                   <InputTextarea id="description"
                     value={profileData.description}
                     onChange={(e) => handleProfileChange('description', e.target.value)}
@@ -359,7 +360,7 @@ export default function ProviderSettings() {
                 <div className="grid">
                   <div className="col-12 md:col-6">
                     <div className="field mb-4">
-                      <label htmlFor="phone" className="block font-medium mb-2">Phone</label>
+                      <label htmlFor="phone" className="block font-medium mb-2">{t('Phone')}</label>
                       <InputText id="phone"
                         value={profileData.phone}
                         onChange={(e) => handleProfileChange('phone', e.target.value)}
@@ -369,7 +370,7 @@ export default function ProviderSettings() {
                   </div>
                   <div className="col-12 md:col-6">
                     <div className="field mb-4">
-                      <label htmlFor="website" className="block font-medium mb-2">Website</label>
+                      <label htmlFor="website" className="block font-medium mb-2">{t('Website')}</label>
                       <InputText id="website"
                         value={profileData.website}
                         onChange={(e) => handleProfileChange('website', e.target.value)}
@@ -381,7 +382,7 @@ export default function ProviderSettings() {
                 </div>
 
                 <div className="field mb-4">
-                  <label htmlFor="address" className="block font-medium mb-2">Address</label>
+                  <label htmlFor="address" className="block font-medium mb-2">{t('Address')}</label>
                   <InputText id="address"
                     value={profileData.address}
                     onChange={(e) => handleProfileChange('address', e.target.value)}
@@ -390,7 +391,7 @@ export default function ProviderSettings() {
                 </div>
 
                 <div className="field mb-4">
-                  <label htmlFor="city" className="block font-medium mb-2">City</label>
+                  <label htmlFor="city" className="block font-medium mb-2">{t('City')}</label>
                   <InputText id="city"
                     value={profileData.city}
                     onChange={(e) => handleProfileChange('city', e.target.value)}
@@ -399,13 +400,13 @@ export default function ProviderSettings() {
                 </div>
 
                 <div className="field mb-4">
-                  <label htmlFor="governorate" className="block font-medium mb-2">Governorate</label>
+                  <label htmlFor="governorate" className="block font-medium mb-2">{t('Governorate')}</label>
                   <Dropdown
                     inputId="governorate"
                     value={profileData.governorate}
                     options={GOVERNORATES}
                     onChange={(e) => setProfileData((prev) => ({ ...prev, governorate: e.value }))}
-                    placeholder="Choose a governorate"
+                    placeholder={t('Choose a governorate')}
                     filter
                     showClear
                     className="w-full"
@@ -414,22 +415,22 @@ export default function ProviderSettings() {
 
                 <div className="grid">
                   <div className="col-12 md:col-6 field mb-4">
-                    <label htmlFor="instagram" className="block font-medium mb-2">Instagram</label>
+                    <label htmlFor="instagram" className="block font-medium mb-2">{t('Instagram')}</label>
                     <InputText
                       id="instagram"
                       value={profileData.instagram}
                       onChange={(e) => setProfileData((prev) => ({ ...prev, instagram: e.target.value }))}
-                      placeholder="@yourstudio"
+                      placeholder={t('@yourstudio')}
                       className="w-full"
                     />
                   </div>
                   <div className="col-12 md:col-6 field mb-4">
-                    <label htmlFor="facebook" className="block font-medium mb-2">Facebook</label>
+                    <label htmlFor="facebook" className="block font-medium mb-2">{t('Facebook')}</label>
                     <InputText
                       id="facebook"
                       value={profileData.facebook}
                       onChange={(e) => setProfileData((prev) => ({ ...prev, facebook: e.target.value }))}
-                      placeholder="facebook.com/yourpage"
+                      placeholder={t('facebook.com/yourpage')}
                       className="w-full"
                     />
                   </div>
@@ -437,7 +438,7 @@ export default function ProviderSettings() {
 
                 <div className="field mb-4">
                   <label htmlFor="max-events" className="block font-medium mb-2">
-                    Maximum events per day
+                    {t('Maximum events per day')}
                   </label>
                   <InputNumber
                     inputId="max-events"
@@ -448,20 +449,18 @@ export default function ProviderSettings() {
                     min={1}
                     max={50}
                     showButtons
-                    placeholder="No limit"
+                    placeholder={t('No limit')}
                     className="w-full md:w-12rem"
                     aria-describedby="max-events-help"
                   />
                   <small id="max-events-help" className="block text-color-secondary mt-1">
-                    Across all your services. A venue or a photographer working alone usually
-                    takes 1 event a day. Once a day is full it is closed to new requests, and
-                    other pending requests for that day are declined automatically.
+                    {t('Across all your services. A venue or a photographer working alone usually takes 1 event a day. Once a day is full it is closed to new requests, and other pending requests for that day are declined automatically.')}
                   </small>
                 </div>
 
                 <div className="field mb-4">
                   <label htmlFor="cancel-policy" className="block font-medium mb-2">
-                    Cancellation policy
+                    {t('Cancellation policy')}
                   </label>
                   <Dropdown
                     inputId="cancel-policy"
@@ -472,12 +471,12 @@ export default function ProviderSettings() {
                     aria-describedby="cancel-policy-help"
                   />
                   <small id="cancel-policy-help" className="block text-color-secondary mt-1">
-                    {cancellationPolicy(profileData.cancellationPolicy).summary} Couples see this before they book.
+                    {cancellationPolicy(profileData.cancellationPolicy).summary} {t('Couples see this before they book.')}
                   </small>
                 </div>
 
                 <Button
-                  label="Save Profile"
+                  label={t('Save Profile')}
                   icon="pi pi-check"
                   onClick={handleSaveProfile}
                   loading={saving}
@@ -487,12 +486,12 @@ export default function ProviderSettings() {
           </Card>
         </TabPanel>
 
-        <TabPanel header="Account">
+        <TabPanel header={t('Account')}>
           <Card>
             <div className="grid">
               <div className="col-12 md:col-6">
                 <div className="field mb-4">
-                  <label htmlFor="first-name" className="block font-medium mb-2">First Name</label>
+                  <label htmlFor="first-name" className="block font-medium mb-2">{t('First Name')}</label>
                   <InputText id="first-name"
                     value={accountData.firstName}
                     onChange={(e) => handleAccountChange('firstName', e.target.value)}
@@ -502,7 +501,7 @@ export default function ProviderSettings() {
               </div>
               <div className="col-12 md:col-6">
                 <div className="field mb-4">
-                  <label htmlFor="last-name" className="block font-medium mb-2">Last Name</label>
+                  <label htmlFor="last-name" className="block font-medium mb-2">{t('Last Name')}</label>
                   <InputText id="last-name"
                     value={accountData.lastName}
                     onChange={(e) => handleAccountChange('lastName', e.target.value)}
@@ -513,7 +512,7 @@ export default function ProviderSettings() {
             </div>
 
             <div className="field mb-4">
-              <label htmlFor="email" className="block font-medium mb-2">Email</label>
+              <label htmlFor="email" className="block font-medium mb-2">{t('Email')}</label>
               <InputText id="email"
                 value={accountData.email}
                 onChange={(e) => handleAccountChange('email', e.target.value)}
@@ -523,7 +522,7 @@ export default function ProviderSettings() {
             </div>
 
             <Button
-              label="Save Account"
+              label={t('Save Account')}
               icon="pi pi-check"
               onClick={handleSaveAccount}
               loading={saving}
@@ -531,11 +530,11 @@ export default function ProviderSettings() {
 
             <Divider />
 
-            <h3>Change Password</h3>
+            <h3>{t('Change Password')}</h3>
             <div className="grid">
               <div className="col-12 md:col-4">
                 <div className="field mb-4">
-                  <label htmlFor="current-password" className="block font-medium mb-2">Current Password</label>
+                  <label htmlFor="current-password" className="block font-medium mb-2">{t('Current Password')}</label>
                   <Password inputId="current-password"
                     value={passwordData.currentPassword}
                     onChange={(e) => setPasswordData((prev) => ({ ...prev, currentPassword: e.target.value }))}
@@ -548,7 +547,7 @@ export default function ProviderSettings() {
               </div>
               <div className="col-12 md:col-4">
                 <div className="field mb-4">
-                  <label htmlFor="new-password" className="block font-medium mb-2">New Password</label>
+                  <label htmlFor="new-password" className="block font-medium mb-2">{t('New Password')}</label>
                   <Password inputId="new-password"
                     value={passwordData.newPassword}
                     onChange={(e) => setPasswordData((prev) => ({ ...prev, newPassword: e.target.value }))}
@@ -560,7 +559,7 @@ export default function ProviderSettings() {
               </div>
               <div className="col-12 md:col-4">
                 <div className="field mb-4">
-                  <label htmlFor="confirm-password" className="block font-medium mb-2">Confirm Password</label>
+                  <label htmlFor="confirm-password" className="block font-medium mb-2">{t('Confirm Password')}</label>
                   <Password inputId="confirm-password"
                     value={passwordData.confirmPassword}
                     onChange={(e) => setPasswordData((prev) => ({ ...prev, confirmPassword: e.target.value }))}
@@ -573,7 +572,7 @@ export default function ProviderSettings() {
               </div>
             </div>
             <Button
-              label="Change Password"
+              label={t('Change Password')}
               icon="pi pi-lock"
               onClick={handleChangePassword}
               loading={saving}
@@ -582,11 +581,11 @@ export default function ProviderSettings() {
           </Card>
         </TabPanel>
 
-        <TabPanel header="Payments">
+        <TabPanel header={t('Payments')}>
           <Card>
-            <h3 className="mt-0 mb-4">Stripe Connect</h3>
+            <h3 className="mt-0 mb-4">{t('Stripe Connect')}</h3>
             <p className="text-color-secondary mb-4">
-              Connect your Stripe account to receive payments from customers.
+              {t('Connect your Stripe account to receive payments from customers.')}
             </p>
 
             <div className="surface-ground p-4 border-round mb-4">
@@ -594,18 +593,18 @@ export default function ProviderSettings() {
                 <div className="flex align-items-center gap-3">
                   <i className="pi pi-credit-card text-2xl text-color-secondary" />
                   <div>
-                    <p className="font-medium m-0">Stripe Account</p>
+                    <p className="font-medium m-0">{t('Stripe Account')}</p>
                     <p className="text-sm text-color-secondary m-0">
                       {stripeStatus === 'connected'
-                        ? 'Your account is connected'
+                        ? t('Your account is connected')
                         : stripeStatus === 'pending'
-                        ? 'Verification in progress'
-                        : 'Not connected'}
+                        ? t('Verification in progress')
+                        : t('Not connected')}
                     </p>
                   </div>
                 </div>
                 <Tag
-                  value={stripeStatus === 'connected' ? 'Connected' : stripeStatus === 'pending' ? 'Pending' : 'Not Connected'}
+                  value={stripeStatus === 'connected' ? t('Connected') : stripeStatus === 'pending' ? t('Pending') : t('Not Connected')}
                   severity={stripeStatus === 'connected' ? 'success' : stripeStatus === 'pending' ? 'warning' : 'danger'}
                 />
               </div>
@@ -613,7 +612,7 @@ export default function ProviderSettings() {
 
             {stripeStatus !== 'connected' && (
               <Button
-                label={stripeStatus === 'pending' ? 'Complete Setup' : 'Connect Stripe'}
+                label={stripeStatus === 'pending' ? t('Complete Setup') : t('Connect Stripe')}
                 icon="pi pi-external-link"
                 onClick={handleConnectStripe}
                 loading={stripeLoading}
@@ -622,7 +621,7 @@ export default function ProviderSettings() {
 
             {stripeStatus === 'connected' && (
               <Button
-                label="Open Stripe Dashboard"
+                label={t('Open Stripe Dashboard')}
                 icon="pi pi-external-link"
                 className="p-button-outlined"
                 onClick={() => window.open('https://dashboard.stripe.com', '_blank')}

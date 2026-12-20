@@ -13,7 +13,7 @@ import {
   BookingSource,
   CancelledBy,
 } from '../../database/entities/booking.entity';
-import { Service } from '../../database/entities/service.entity';
+import { PriceType, Service } from '../../database/entities/service.entity';
 import { ServicePackage } from '../../database/entities/service-package.entity';
 import { Payment, PaymentStatus } from '../../database/entities/payment.entity';
 import { ProviderProfile } from '../../database/entities/provider-profile.entity';
@@ -55,6 +55,29 @@ export class BookingsService {
     return this.round(
       addons.reduce((sum, addon) => sum + addon.price, basePrice),
     );
+  }
+
+  /** Length of a booked slot in hours; an end at or before the start runs past midnight. */
+  private bookedHours(startTime?: string, endTime?: string): number | null {
+    if (!startTime || !endTime) return null;
+    const toMinutes = (value: string) => {
+      const [h, m] = value.split(':').map(Number);
+      return h * 60 + (m || 0);
+    };
+    let minutes = toMinutes(endTime) - toMinutes(startTime);
+    if (minutes <= 0) minutes += 24 * 60;
+    return minutes / 60;
+  }
+
+  /**
+   * The service's own price for this booking: hourly services are charged per
+   * booked hour, everything else once.
+   */
+  private servicePrice(service: Service, startTime?: string, endTime?: string): number {
+    const base = Number(service.basePrice);
+    if (service.priceType !== PriceType.HOURLY) return base;
+    const hours = this.bookedHours(startTime, endTime);
+    return hours == null ? base : this.round(base * hours);
   }
 
   private collectPackageIds(dto: CreateBookingDto): string[] {
@@ -142,7 +165,13 @@ export class BookingsService {
       service.id,
       this.collectPackageIds(createDto),
     );
-    const subtotal = this.sumPrice(Number(service.basePrice), addons);
+    if (service.priceType === PriceType.HOURLY && (!createDto.startTime || !createDto.endTime)) {
+      throw new BadRequestException('Choose a start and end time for this service');
+    }
+    const subtotal = this.sumPrice(
+      this.servicePrice(service, createDto.startTime, createDto.endTime),
+      addons,
+    );
     const total = subtotal;
 
     // Create booking
@@ -214,7 +243,10 @@ export class BookingsService {
       service.id,
       this.collectPackageIds(createDto),
     );
-    const subtotal = this.sumPrice(Number(service.basePrice), addons);
+    const subtotal = this.sumPrice(
+      this.servicePrice(service, createDto.startTime, createDto.endTime),
+      addons,
+    );
     // Providers may agree a different final price with walk-in clients.
     const total =
       createDto.total != null ? this.round(Number(createDto.total)) : subtotal;

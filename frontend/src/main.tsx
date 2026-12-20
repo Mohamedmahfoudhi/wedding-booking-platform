@@ -7,7 +7,8 @@ import { store } from './store';
 import { currentLanguage } from './i18n';
 import App from './App';
 
-// PrimeReact styles
+// Cascade-layer order first, then PrimeReact styles
+import './styles/layers.css';
 import 'primereact/resources/themes/lara-light-indigo/theme.css';
 import 'primereact/resources/primereact.min.css';
 import 'primeicons/primeicons.css';

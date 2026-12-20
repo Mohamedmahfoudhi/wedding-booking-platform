@@ -3,11 +3,18 @@ import { useAppSelector, useAppDispatch } from '../store/hooks';
 import { logout } from '../store/slices/authSlice';
 import { Button } from 'primereact/button';
 import { Menu } from 'primereact/menu';
-import { useRef } from 'react';
+import { Sidebar } from 'primereact/sidebar';
+import { useRef, useState } from 'react';
 import { useBrandTheme } from '../hooks/useBrandTheme';
 import NotificationBell from '../components/layout/NotificationBell';
 import LanguageSwitcher from '../components/layout/LanguageSwitcher';
-import { t } from '../i18n';
+import { currentLanguage, t } from '../i18n';
+
+const NAV_LINKS = [
+  { label: 'Find Services', path: '/search' },
+  { label: 'Venues', path: '/categories/salles-des-fetes' },
+  { label: 'Photographers', path: '/categories/photographes' },
+];
 
 export default function PublicLayout() {
   useBrandTheme();
@@ -15,6 +22,8 @@ export default function PublicLayout() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const menuRef = useRef<Menu>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const closeDrawer = () => setDrawerOpen(false);
   const handleLogout = () => {
     dispatch(logout());
     navigate('/');
@@ -81,16 +90,13 @@ export default function PublicLayout() {
           </Link>
 
           {/* Navigation */}
-          <nav className="hidden md:flex gap-4">
-            <Link to="/search" className="text-color-secondary hover:text-primary no-underline">
-              {t('Find Services')}
-            </Link>
-            <Link to="/categories/salles-des-fetes" className="text-color-secondary hover:text-primary no-underline">
-              {t('Venues')}
-            </Link>
-            <Link to="/categories/photographes" className="text-color-secondary hover:text-primary no-underline">
-              {t('Photographers')}
-            </Link>
+          {/* Full navigation from 992px; below that it lives in the menu drawer */}
+          <nav className="hidden lg:flex gap-4">
+            {NAV_LINKS.map((link) => (
+              <Link key={link.path} to={link.path} className="text-color-secondary hover:text-primary no-underline">
+                {t(link.label)}
+              </Link>
+            ))}
           </nav>
 
           {/* Auth buttons */}
@@ -102,7 +108,7 @@ export default function PublicLayout() {
                 <Button
                   label={user?.firstName || t('Account')}
                   icon="pi pi-user"
-                  className="p-button-outlined"
+                  className="p-button-outlined hidden md:inline-flex"
                   onClick={(e) => menuRef.current?.toggle(e)}
                 />
                 <Menu model={userMenuItems} popup ref={menuRef} />
@@ -111,18 +117,87 @@ export default function PublicLayout() {
               <>
                 <Button
                   label={t('Login')}
-                  className="p-button-text"
+                  className="p-button-text hidden md:inline-flex"
                   onClick={() => navigate('/login')}
                 />
                 <Button
                   label={t('Sign Up')}
+                  className="hidden md:inline-flex"
                   onClick={() => navigate('/register')}
                 />
               </>
             )}
+            <Button
+              icon="pi pi-bars"
+              className="p-button-text p-button-rounded lg:hidden"
+              onClick={() => setDrawerOpen(true)}
+              aria-label={t('Open menu')}
+              aria-expanded={drawerOpen}
+            />
           </div>
         </div>
       </header>
+
+      {/* Menu drawer (phones and tablets) */}
+      <Sidebar
+        visible={drawerOpen}
+        onHide={closeDrawer}
+        position={currentLanguage() === 'ar' ? 'left' : 'right'}
+        className="public-drawer"
+        aria-label={t('Menu')}
+      >
+        <nav className="public-drawer-nav" aria-label={t('Menu')}>
+          {NAV_LINKS.map((link) => (
+            <Link key={link.path} to={link.path} onClick={closeDrawer}>
+              {t(link.label)}
+            </Link>
+          ))}
+        </nav>
+        <div className="public-drawer-account">
+          {isAuthenticated ? (
+            <>
+              {userMenuItems
+                .filter((item, i, all) => !('separator' in item) || (i > 0 && !('separator' in all[i - 1])))
+                .map((item, i) =>
+                'separator' in item ? (
+                  <hr key={`sep-${i}`} />
+                ) : (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={() => {
+                      closeDrawer();
+                      item.command();
+                    }}
+                  >
+                    <i className={item.icon} aria-hidden="true" />
+                    {item.label}
+                  </button>
+                ),
+              )}
+            </>
+          ) : (
+            <>
+              <Button
+                label={t('Sign Up')}
+                className="w-full"
+                onClick={() => {
+                  closeDrawer();
+                  navigate('/register');
+                }}
+              />
+              <Button
+                label={t('Login')}
+                className="p-button-outlined w-full"
+                onClick={() => {
+                  closeDrawer();
+                  navigate('/login');
+                }}
+              />
+            </>
+          )}
+        </div>
+      </Sidebar>
 
       {/* Main content */}
       <main id="main-content" className="flex-grow-1" tabIndex={-1}>
@@ -130,7 +205,7 @@ export default function PublicLayout() {
       </main>
 
       {/* Footer */}
-      <footer className="surface-card border-top-1 surface-border mt-6">
+      <footer className="site-footer surface-card border-top-1 surface-border mt-6">
         <div className="container py-5">
           <div className="grid">
             <div className="col-12 md:col-4">

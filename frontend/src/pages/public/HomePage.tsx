@@ -111,7 +111,11 @@ export default function HomePage() {
                 </div>
               ))
             ) : (
-              categories.slice(0, 12).map((category) => (
+              // Hide empty categories once some have listings: "0 services" tiles are dead ends.
+              (categories.some((c) => (c.serviceCount || 0) > 0)
+                ? categories.filter((c) => (c.serviceCount || 0) > 0)
+                : categories
+              ).slice(0, 12).map((category) => (
                 <div key={category.id} className="col-6 md:col-4 lg:col-2">
                   <Link to={`/categories/${category.slug}`} className="no-underline">
                     <Card className="text-center hover:shadow-4 transition-all transition-duration-200 cursor-pointer h-full">

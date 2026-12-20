@@ -5,6 +5,7 @@ import { Dropdown } from 'primereact/dropdown';
 import { InputSwitch } from 'primereact/inputswitch';
 import { availabilityApi } from '../../api/client';
 import { apiErrorMessage } from '../../utils/bookingStatus';
+import { t } from '../../i18n';
 
 interface Day {
   dayOfWeek: number;
@@ -21,13 +22,13 @@ interface ServiceSchedule {
 
 // Week starts on Monday, as on Tunisian calendars; dayOfWeek keeps JS numbering (0 = Sunday).
 const WEEK = [
-  { dayOfWeek: 1, label: 'Monday' },
-  { dayOfWeek: 2, label: 'Tuesday' },
-  { dayOfWeek: 3, label: 'Wednesday' },
-  { dayOfWeek: 4, label: 'Thursday' },
-  { dayOfWeek: 5, label: 'Friday' },
-  { dayOfWeek: 6, label: 'Saturday' },
-  { dayOfWeek: 0, label: 'Sunday' },
+  { dayOfWeek: 1, label: t('Monday') },
+  { dayOfWeek: 2, label: t('Tuesday') },
+  { dayOfWeek: 3, label: t('Wednesday') },
+  { dayOfWeek: 4, label: t('Thursday') },
+  { dayOfWeek: 5, label: t('Friday') },
+  { dayOfWeek: 6, label: t('Saturday') },
+  { dayOfWeek: 0, label: t('Sunday') },
 ];
 
 const DEFAULT_DAY = { isAvailable: true, startTime: '09:00', endTime: '23:00' };
@@ -71,7 +72,7 @@ export default function WorkingHoursDialog({
         setTarget('all');
         setWeek(toWeek(list[0]?.schedule ?? []));
       })
-      .catch((error) => notify('error', 'Error', apiErrorMessage(error, 'Failed to load working hours')));
+      .catch((error) => notify('error', t('Error'), apiErrorMessage(error, 'Failed to load working hours')));
   }, [visible, notify]);
 
   const chooseTarget = (value: string) => {
@@ -91,11 +92,11 @@ export default function WorkingHoursDialog({
     setSaving(true);
     try {
       await availabilityApi.setProviderSchedule(week, target === 'all' ? undefined : [target]);
-      notify('success', 'Working hours saved', 'Couples can only request the days you work.');
+      notify('success', t('Working hours saved'), t('Couples can only request the days you work.'));
       onSaved();
       onHide();
     } catch (error) {
-      notify('error', 'Error', apiErrorMessage(error, 'Could not save working hours'));
+      notify('error', t('Error'), apiErrorMessage(error, 'Could not save working hours'));
     } finally {
       setSaving(false);
     }
@@ -103,29 +104,29 @@ export default function WorkingHoursDialog({
 
   return (
     <Dialog
-      header="Working days and hours"
+      header={t('Working days and hours')}
       visible={visible}
       onHide={onHide}
       style={{ width: '560px' }}
       breakpoints={{ '600px': '95vw' }}
       footer={
         <div className="flex justify-content-end gap-2">
-          <Button label="Cancel" className="p-button-text" onClick={onHide} />
-          <Button label="Save hours" icon="pi pi-check" onClick={save} loading={saving} disabled={invalid || services.length === 0} />
+          <Button label={t('Cancel')} className="p-button-text" onClick={onHide} />
+          <Button label={t('Save hours')} icon="pi pi-check" onClick={save} loading={saving} disabled={invalid || services.length === 0} />
         </div>
       }
     >
       {services.length === 0 ? (
-        <p className="m-0 text-color-secondary">Add a service first; working hours apply to services.</p>
+        <p className="m-0 text-color-secondary">{t('Add a service first; working hours apply to services.')}</p>
       ) : (
         <div className="flex flex-column gap-3">
           <div>
-            <label htmlFor="hours-target" className="services-form-label">Apply to</label>
+            <label htmlFor="hours-target" className="services-form-label">{t('Apply to')}</label>
             <Dropdown
               inputId="hours-target"
               value={target}
               options={[
-                { label: 'All my services', value: 'all' },
+                { label: t('All my services'), value: 'all' },
                 ...services.map((s) => ({ label: s.name, value: s.serviceId })),
               ]}
               onChange={(e) => chooseTarget(e.value)}
@@ -133,7 +134,7 @@ export default function WorkingHoursDialog({
             />
             {differs && (
               <small className="block mt-1 text-orange-600">
-                Your services currently have different hours; saving replaces them all with these.
+                {t('Your services currently have different hours; saving replaces them all with these.')}
               </small>
             )}
           </div>
@@ -150,10 +151,10 @@ export default function WorkingHoursDialog({
                       <InputSwitch
                         checked={day.isAvailable}
                         onChange={(e) => update(day.dayOfWeek, { isAvailable: !!e.value })}
-                        aria-label={`${label}: ${day.isAvailable ? 'open' : 'closed'}`}
+                        aria-label={day.isAvailable ? t('{{day}}: open', { day: label }) : t('{{day}}: closed', { day: label })}
                       />
                     </td>
-                    <td>
+                    <td className={day.isAvailable ? 'working-hours-slot' : 'working-hours-slot is-closed'}>
                       {day.isAvailable ? (
                         <span className="working-hours-times">
                           <input
@@ -161,7 +162,7 @@ export default function WorkingHoursDialog({
                             className="p-inputtext p-component"
                             value={day.startTime}
                             onChange={(e) => update(day.dayOfWeek, { startTime: e.target.value })}
-                            aria-label={`${label} opening time`}
+                            aria-label={t('{{day}} opening time', { day: label })}
                           />
                           <span aria-hidden="true">–</span>
                           <input
@@ -169,12 +170,12 @@ export default function WorkingHoursDialog({
                             className={`p-inputtext p-component ${badRange ? 'p-invalid' : ''}`}
                             value={day.endTime}
                             onChange={(e) => update(day.dayOfWeek, { endTime: e.target.value })}
-                            aria-label={`${label} closing time`}
+                            aria-label={t('{{day}} closing time', { day: label })}
                             aria-invalid={badRange}
                           />
                         </span>
                       ) : (
-                        <span className="text-color-secondary">Closed</span>
+                        <span className="text-color-secondary">{t('Closed')}</span>
                       )}
                     </td>
                   </tr>
@@ -182,9 +183,9 @@ export default function WorkingHoursDialog({
               })}
             </tbody>
           </table>
-          {invalid && <small className="text-red-600">Closing time must be after opening time.</small>}
+          {invalid && <small className="text-red-600">{t('Closing time must be after opening time.')}</small>}
           <small className="text-color-secondary">
-            Days marked closed can't be requested by couples. To close a specific date, use Block dates.
+            {t("Days marked closed can't be requested by couples. To close a specific date, use Block dates.")}
           </small>
         </div>
       )}

@@ -15,6 +15,7 @@ import { Skeleton } from 'primereact/skeleton';
 import { ConfirmDialog, confirmDialog } from 'primereact/confirmdialog';
 import { adminApi } from '../../api/client';
 import { ProviderProfile } from '../../types';
+import { localeTag, t, tn } from '../../i18n';
 
 export default function AdminProviders() {
   const toast = useRef<Toast>(null);
@@ -77,21 +78,21 @@ export default function AdminProviders() {
       await adminApi.verifyProvider(verifyTarget.id, true, checklist, verifyNote);
       toast.current?.show({
         severity: 'success',
-        summary: 'Verified',
-        detail: `${verifyTarget.businessName} now shows the Verified badge.`,
+        summary: t('Verified'),
+        detail: t('{{name}} now shows the Verified badge.', { name: verifyTarget.businessName }),
       });
       setVerifyTarget(null);
       setDetailsVisible(false);
       loadProviders();
     } catch (error) {
-      toast.current?.show({ severity: 'error', summary: 'Error', detail: apiErrorMessage(error, 'Failed to verify provider') });
+      toast.current?.show({ severity: 'error', summary: t('Error'), detail: apiErrorMessage(error, 'Failed to verify provider') });
     }
   };
 
   const handleSuspend = (provider: ProviderProfile) => {
     confirmDialog({
-      message: 'Are you sure you want to unverify this provider?',
-      header: 'Unverify Provider',
+      message: t('Are you sure you want to unverify this provider?'),
+      header: t('Unverify Provider'),
       icon: 'pi pi-exclamation-triangle',
       acceptClassName: 'p-button-danger',
       accept: async () => {
@@ -99,15 +100,15 @@ export default function AdminProviders() {
           await adminApi.verifyProvider(provider.id, false);
           toast.current?.show({
             severity: 'success',
-            summary: 'Unverified',
-            detail: 'Provider unverified successfully',
+            summary: t('Unverified'),
+            detail: t('Provider unverified successfully'),
           });
           loadProviders();
         } catch (error) {
           toast.current?.show({
             severity: 'error',
-            summary: 'Error',
-            detail: 'Failed to unverify provider',
+            summary: t('Error'),
+            detail: t('Failed to unverify provider'),
           });
         }
       },
@@ -137,7 +138,7 @@ export default function AdminProviders() {
 
   const verifiedTemplate = (rowData: ProviderProfile) => (
     <Tag
-      value={rowData.isVerified ? 'Verified' : 'Not Verified'}
+      value={rowData.isVerified ? t('Verified') : t('Not Verified')}
       severity={rowData.isVerified ? 'success' : 'warning'}
       icon={rowData.isVerified ? 'pi pi-verified' : 'pi pi-clock'}
     />
@@ -145,7 +146,7 @@ export default function AdminProviders() {
 
   const stripeTemplate = (rowData: ProviderProfile) => (
     <Tag
-      value={rowData.stripeAccountId ? 'Connected' : 'Not Connected'}
+      value={rowData.stripeAccountId ? t('Connected') : t('Not Connected')}
       severity={rowData.stripeAccountId ? 'success' : 'secondary'}
     />
   );
@@ -154,7 +155,7 @@ export default function AdminProviders() {
     <div className="flex gap-2">
       <Button
         icon="pi pi-eye"
-        aria-label="View details"
+        aria-label={t('View details')}
         className="p-button-rounded p-button-text"
         onClick={() => {
           setSelectedProvider(rowData);
@@ -166,8 +167,8 @@ export default function AdminProviders() {
           icon="pi pi-verified"
           className="p-button-rounded p-button-text p-button-success"
           onClick={() => handleVerify(rowData)}
-          tooltip="Verify"
-        aria-label="Verify"
+          tooltip={t('Verify')}
+        aria-label={t('Verify')}
       />
       )}
       {rowData.isVerified && (
@@ -175,27 +176,28 @@ export default function AdminProviders() {
           icon="pi pi-ban"
           className="p-button-rounded p-button-text p-button-danger"
           onClick={() => handleSuspend(rowData)}
-          tooltip="Unverify"
-        aria-label="Unverify"
+          tooltip={t('Unverify')}
+        aria-label={t('Unverify')}
       />
       )}
     </div>
   );
 
   const header = (
-    <div className="flex flex-column md:flex-row gap-3 justify-content-between">
-      <div className="flex gap-2">
-        <span className="p-input-icon-left">
+    <div className="flex flex-column lg:flex-row gap-3 justify-content-between lg:align-items-center">
+      <div className="flex flex-wrap align-items-center gap-2">
+        <span className="p-input-icon-left flex-grow-1 md:flex-grow-0">
           <i className="pi pi-search" />
           <InputText
             value={globalFilter}
             onChange={(e) => setGlobalFilter(e.target.value)}
-            placeholder="Search providers..."
+            placeholder={t('Search providers...')}
+            className="w-full"
             onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
           />
         </span>
-        <Button icon="pi pi-search" onClick={handleSearch} aria-label="Search" />
-        <div className="flex align-items-center gap-2 ml-2">
+        <Button icon="pi pi-search" onClick={handleSearch} aria-label={t('Search')} />
+        <div className="flex align-items-center gap-2">
           <Checkbox
             inputId="only-unverified"
             checked={onlyUnverified}
@@ -204,17 +206,17 @@ export default function AdminProviders() {
               setFirst(0);
             }}
           />
-          <label htmlFor="only-unverified">Unverified only</label>
+          <label htmlFor="only-unverified">{t('Unverified only')}</label>
         </div>
       </div>
-      <span className="text-color-secondary">{totalRecords} providers total</span>
+      <span className="text-color-secondary">{tn('{{count}} provider in total', '{{count}} providers in total', totalRecords)}</span>
     </div>
   );
 
   if (loading && providers.length === 0) {
     return (
       <div>
-        <h2 className="text-2xl font-bold mb-4">Providers</h2>
+        <h2 className="text-2xl font-bold mb-4">{t('Providers')}</h2>
         <Card>
           <Skeleton height="400px" />
         </Card>
@@ -227,12 +229,12 @@ export default function AdminProviders() {
       <Toast ref={toast} />
       <ConfirmDialog />
 
-      <h2 className="text-2xl font-bold mb-4">Providers</h2>
+      <h2 className="text-2xl font-bold mb-4">{t('Providers')}</h2>
 
       <Card>
         <DataTable
           value={providers}
-          responsiveLayout="scroll"
+          responsiveLayout="stack" breakpoint="767.98px"
           paginator
           lazy
           first={first}
@@ -241,17 +243,17 @@ export default function AdminProviders() {
           onPage={(e) => setFirst(e.first)}
           loading={loading}
           header={header}
-          emptyMessage="No providers found"
+          emptyMessage={t('No providers found')}
         >
-          <Column header="Business" body={nameTemplate} />
-          <Column field="city" header="Location" />
-          <Column field="phone" header="Phone" />
-          <Column header="Verified" body={verifiedTemplate} />
-          <Column header="Stripe" body={stripeTemplate} />
+          <Column header={t('Business')} body={nameTemplate} />
+          <Column field="city" header={t('Location')} />
+          <Column field="phone" header={t('Phone')} />
+          <Column header={t('Verified')} body={verifiedTemplate} />
+          <Column header={t('Stripe')} body={stripeTemplate} />
           <Column
             field="createdAt"
-            header="Joined"
-            body={(row) => new Date(row.createdAt).toLocaleDateString()}
+            header={t('Joined')}
+            body={(row) => new Date(row.createdAt).toLocaleDateString(localeTag())}
           />
           <Column body={actionsTemplate} style={{ width: '150px' }} />
         </DataTable>
@@ -259,7 +261,7 @@ export default function AdminProviders() {
 
       {/* Provider Details Dialog */}
       <Dialog
-        header="Provider Details"
+        header={t('Provider Details')}
         visible={detailsVisible}
         onHide={() => setDetailsVisible(false)}
         style={{ width: '600px' }}
@@ -286,10 +288,10 @@ export default function AdminProviders() {
                 <p className="text-color-secondary m-0">{selectedProvider.user?.email}</p>
                 <div className="flex gap-2 mt-2">
                   {selectedProvider.isVerified && (
-                    <Tag value="Verified" severity="success" icon="pi pi-verified" />
+                    <Tag value={t('Verified')} severity="success" icon="pi pi-verified" />
                   )}
                   {selectedProvider.stripeAccountId && (
-                    <Tag value="Stripe Connected" severity="success" />
+                    <Tag value={t('Stripe Connected')} severity="success" />
                   )}
                 </div>
               </div>
@@ -297,11 +299,11 @@ export default function AdminProviders() {
 
             <div className="grid">
               <div className="col-6">
-                <p className="text-color-secondary text-sm mb-1">Phone</p>
+                <p className="text-color-secondary text-sm mb-1">{t('Phone')}</p>
                 <p className="m-0 font-medium">{selectedProvider.phone || '-'}</p>
               </div>
               <div className="col-6">
-                <p className="text-color-secondary text-sm mb-1">Website</p>
+                <p className="text-color-secondary text-sm mb-1">{t('Website')}</p>
                 <p className="m-0 font-medium">
                   {selectedProvider.website ? (
                     <a href={selectedProvider.website} target="_blank" rel="noopener noreferrer">
@@ -313,15 +315,15 @@ export default function AdminProviders() {
                 </p>
               </div>
               <div className="col-6">
-                <p className="text-color-secondary text-sm mb-1">City</p>
+                <p className="text-color-secondary text-sm mb-1">{t('City')}</p>
                 <p className="m-0 font-medium">{selectedProvider.city || '-'}</p>
               </div>
               <div className="col-6">
-                <p className="text-color-secondary text-sm mb-1">Address</p>
+                <p className="text-color-secondary text-sm mb-1">{t('Address')}</p>
                 <p className="m-0 font-medium">{selectedProvider.address || '-'}</p>
               </div>
               <div className="col-12">
-                <p className="text-color-secondary text-sm mb-1">Description</p>
+                <p className="text-color-secondary text-sm mb-1">{t('Description')}</p>
                 <p className="m-0">{selectedProvider.description || '-'}</p>
               </div>
             </div>
@@ -329,7 +331,7 @@ export default function AdminProviders() {
             <div className="flex gap-2 justify-content-end">
               {!selectedProvider.isVerified && (
                 <Button
-                  label="Verify Provider"
+                  label={t('Verify Provider')}
                   icon="pi pi-verified"
                   onClick={() => {
                     handleVerify(selectedProvider);
@@ -339,7 +341,7 @@ export default function AdminProviders() {
               )}
               {selectedProvider.isVerified && (
                 <Button
-                  label="Unverify"
+                  label={t('Unverify')}
                   icon="pi pi-ban"
                   className="p-button-danger p-button-outlined"
                   onClick={() => {
@@ -353,16 +355,16 @@ export default function AdminProviders() {
         )}
       </Dialog>
       <Dialog
-        header={verifyTarget ? `Verify ${verifyTarget.businessName}` : ''}
+        header={verifyTarget ? t('Verify {{name}}', { name: verifyTarget.businessName }) : ''}
         visible={verifyTarget !== null}
         onHide={() => setVerifyTarget(null)}
         style={{ width: '460px' }}
         breakpoints={{ '500px': '95vw' }}
         footer={
           <div className="flex justify-content-end gap-2">
-            <Button label="Cancel" className="p-button-text" onClick={() => setVerifyTarget(null)} />
+            <Button label={t('Cancel')} className="p-button-text" onClick={() => setVerifyTarget(null)} />
             <Button
-              label="Verify"
+              label={t('Verify')}
               icon="pi pi-verified"
               onClick={submitVerification}
               disabled={!Object.values(checklist).every(Boolean)}
@@ -371,14 +373,14 @@ export default function AdminProviders() {
         }
       >
         <p className="mt-0 text-color-secondary">
-          The Verified badge tells couples we checked this business. Tick what you checked.
+          {t('The Verified badge tells couples we checked this business. Tick what you checked.')}
         </p>
         {(
           [
-            ['identity', 'Identity of the owner (ID card)'],
-            ['businessRegistration', 'Business registration (registre de commerce or tax ID)'],
-            ['portfolio', 'Real work: photos or references are genuine'],
-            ['phone', 'Phone number answered by the business'],
+            ['identity', t('Identity of the owner (ID card)')],
+            ['businessRegistration', t('Business registration (registre de commerce or tax ID)')],
+            ['portfolio', t('Real work: photos or references are genuine')],
+            ['phone', t('Phone number answered by the business')],
           ] as const
         ).map(([key, label]) => (
           <div key={key} className="field-checkbox">
@@ -390,14 +392,14 @@ export default function AdminProviders() {
             <label htmlFor={`check-${key}`}>{label}</label>
           </div>
         ))}
-        <label htmlFor="verify-note" className="services-form-label mt-2 block">Note (internal)</label>
+        <label htmlFor="verify-note" className="services-form-label mt-2 block">{t('Note (internal)')}</label>
         <InputTextarea
           id="verify-note"
           value={verifyNote}
           onChange={(e) => setVerifyNote(e.target.value)}
           rows={3}
           className="w-full"
-          placeholder="How and when you checked"
+          placeholder={t('How and when you checked')}
         />
       </Dialog>
     </div>

@@ -11,15 +11,16 @@ import { adminApi } from '../../api/client';
 import { Review } from '../../types';
 import { formatDate } from '../../utils/format';
 import { apiErrorMessage } from '../../utils/bookingStatus';
+import { t } from '../../i18n';
 
 const PAGE_SIZE = 20;
 
 type FilterKey = 'all' | 'low' | 'hidden';
 
 const FILTERS: { key: FilterKey; label: string; params: { visibility?: 'visible' | 'hidden'; maxRating?: number } }[] = [
-  { key: 'all', label: 'All reviews', params: {} },
-  { key: 'low', label: 'Low ratings (1–2★)', params: { maxRating: 2 } },
-  { key: 'hidden', label: 'Hidden', params: { visibility: 'hidden' } },
+  { key: 'all', label: t('All reviews'), params: {} },
+  { key: 'low', label: t('Low ratings (1–2★)'), params: { maxRating: 2 } },
+  { key: 'hidden', label: t('Hidden'), params: { visibility: 'hidden' } },
 ];
 
 /** Review moderation: hide or delete reviews; low ratings are worth a look first. */
@@ -39,7 +40,7 @@ export default function AdminReviews() {
       setReviews(response.data.data?.reviews || []);
       setTotal(response.data.data?.meta?.total ?? 0);
     } catch (error) {
-      toast.current?.show({ severity: 'error', summary: 'Error', detail: apiErrorMessage(error, 'Failed to load reviews') });
+      toast.current?.show({ severity: 'error', summary: t('Error'), detail: apiErrorMessage(error, 'Failed to load reviews') });
     } finally {
       setLoading(false);
     }
@@ -54,28 +55,28 @@ export default function AdminReviews() {
       await adminApi.toggleReviewVisibility(review.id);
       toast.current?.show({
         severity: 'success',
-        summary: review.isVisible ? 'Review hidden' : 'Review visible again',
-        detail: 'Ratings were recalculated.',
+        summary: review.isVisible ? t('Review hidden') : t('Review visible again'),
+        detail: t('Ratings were recalculated.'),
       });
       load();
     } catch (error) {
-      toast.current?.show({ severity: 'error', summary: 'Error', detail: apiErrorMessage(error, 'Could not update the review') });
+      toast.current?.show({ severity: 'error', summary: t('Error'), detail: apiErrorMessage(error, 'Could not update the review') });
     }
   };
 
   const remove = (review: Review) =>
     confirmDialog({
-      header: 'Delete review',
-      message: 'Delete this review permanently? Hiding it is usually enough and can be undone.',
+      header: t('Delete review'),
+      message: t('Delete this review permanently? Hiding it is usually enough and can be undone.'),
       icon: 'pi pi-exclamation-triangle',
       acceptClassName: 'p-button-danger',
       accept: async () => {
         try {
           await adminApi.deleteReview(review.id);
-          toast.current?.show({ severity: 'success', summary: 'Review deleted' });
+          toast.current?.show({ severity: 'success', summary: t('Review deleted') });
           load();
         } catch (error) {
-          toast.current?.show({ severity: 'error', summary: 'Error', detail: apiErrorMessage(error, 'Could not delete the review') });
+          toast.current?.show({ severity: 'error', summary: t('Error'), detail: apiErrorMessage(error, 'Could not delete the review') });
         }
       },
     });
@@ -86,11 +87,11 @@ export default function AdminReviews() {
       const { reviewRequests, completionReminders } = response.data.data;
       toast.current?.show({
         severity: 'success',
-        summary: 'Reminders sent',
-        detail: `${reviewRequests} review request(s), ${completionReminders} completion reminder(s). This also runs every day at 10:00.`,
+        summary: t('Reminders sent'),
+        detail: t('{{requests}} review request(s), {{reminders}} completion reminder(s). This also runs every day at 10:00.', { requests: reviewRequests, reminders: completionReminders }),
       });
     } catch (error) {
-      toast.current?.show({ severity: 'error', summary: 'Error', detail: apiErrorMessage(error, 'Could not send reminders') });
+      toast.current?.show({ severity: 'error', summary: t('Error'), detail: apiErrorMessage(error, 'Could not send reminders') });
     }
   };
 
@@ -100,7 +101,7 @@ export default function AdminReviews() {
       <ConfirmDialog />
       <div className="dashboard-panel">
         <div className="flex flex-column md:flex-row md:justify-content-between md:align-items-center gap-3 mb-3">
-          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter reviews">
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label={t('Filter reviews')}>
             {FILTERS.map((f) => (
               <button
                 key={f.key}
@@ -118,7 +119,7 @@ export default function AdminReviews() {
             ))}
           </div>
           <Button
-            label="Send review reminders now"
+            label={t('Send review reminders now')}
             icon="pi pi-send"
             className="p-button-outlined p-button-sm"
             onClick={sendReminders}
@@ -134,24 +135,24 @@ export default function AdminReviews() {
           totalRecords={total}
           onPage={(e: DataTablePageEvent) => setFirst(e.first)}
           loading={loading}
-          responsiveLayout="scroll"
-          emptyMessage="No reviews in this view."
+          responsiveLayout="stack" breakpoint="767.98px"
+          emptyMessage={t('No reviews in this view.')}
         >
-          <Column header="Rating" body={(r: Review) => <Rating value={r.rating} readOnly cancel={false} />} />
+          <Column header={t('Rating')} body={(r: Review) => <Rating value={r.rating} readOnly cancel={false} />} />
           <Column
-            header="Review"
+            header={t('Review')}
             style={{ maxWidth: '24rem' }}
             body={(r: Review) => (
               <div className="flex flex-column gap-1">
-                <span className={r.isVisible ? '' : 'text-color-secondary'}>{r.comment || <em>No comment</em>}</span>
+                <span className={r.isVisible ? '' : 'text-color-secondary'}>{r.comment || <em>{t('No comment')}</em>}</span>
                 {r.providerResponse && (
-                  <span className="text-xs text-color-secondary">Response: {r.providerResponse}</span>
+                  <span className="text-xs text-color-secondary">{t('Response:')} {r.providerResponse}</span>
                 )}
               </div>
             )}
           />
           <Column
-            header="Service"
+            header={t('Service')}
             body={(r: Review) =>
               r.service ? (
                 <div className="flex flex-column">
@@ -164,17 +165,17 @@ export default function AdminReviews() {
             }
           />
           <Column
-            header="By"
+            header={t('By')}
             body={(r: Review) => `${r.client?.firstName ?? ''} ${r.client?.lastName ?? ''}`.trim() || '—'}
           />
-          <Column header="Date" body={(r: Review) => formatDate(r.createdAt)} />
+          <Column header={t('Date')} body={(r: Review) => formatDate(r.createdAt)} />
           <Column
-            header="Visible"
+            header={t('Visible')}
             body={(r: Review) => (
               <InputSwitch
                 checked={r.isVisible}
                 onChange={() => toggleVisibility(r)}
-                aria-label={r.isVisible ? 'Hide review' : 'Show review'}
+                aria-label={r.isVisible ? t('Hide review') : t('Show review')}
               />
             )}
           />
@@ -183,7 +184,7 @@ export default function AdminReviews() {
               <Button
                 icon="pi pi-trash"
                 className="p-button-text p-button-danger p-button-rounded"
-                aria-label="Delete review"
+                aria-label={t('Delete review')}
                 onClick={() => remove(r)}
               />
             )}

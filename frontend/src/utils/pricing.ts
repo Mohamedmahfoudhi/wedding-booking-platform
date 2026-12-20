@@ -33,3 +33,27 @@ export function capacityLabel(service: { capacityMin?: number | null; capacityMa
   if (min) return t('From {{min}} guests', { min });
   return null;
 }
+
+/** Length of a booked slot in hours; an end at or before the start runs past midnight. Mirrors the server. */
+export function bookedHours(startTime?: string | null, endTime?: string | null): number | null {
+  if (!startTime || !endTime) return null;
+  const toMinutes = (value: string) => {
+    const [h, m] = value.split(':').map(Number);
+    return h * 60 + (m || 0);
+  };
+  let minutes = toMinutes(endTime) - toMinutes(startTime);
+  if (minutes <= 0) minutes += 24 * 60;
+  return minutes / 60;
+}
+
+/** The service's own price for a slot: hourly services are charged per booked hour. Mirrors the server. */
+export function servicePriceFor(
+  service: { basePrice?: number | string; priceType?: PriceType | string | null },
+  startTime?: string | null,
+  endTime?: string | null,
+): number {
+  const base = Number(service.basePrice ?? 0);
+  if (service.priceType !== PriceType.HOURLY) return base;
+  const hours = bookedHours(startTime, endTime);
+  return hours == null ? base : Math.round(base * hours * 1000) / 1000;
+}

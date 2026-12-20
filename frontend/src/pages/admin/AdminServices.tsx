@@ -16,6 +16,7 @@ import { TabView, TabPanel } from 'primereact/tabview';
 import { adminApi, categoriesApi } from '../../api/client';
 import { formatTND } from '../../utils/format';
 import { Service, Category, ServiceStatus } from '../../types';
+import { t, tn } from '../../i18n';
 
 export default function AdminServices() {
   const [searchParams] = useSearchParams();
@@ -93,16 +94,16 @@ export default function AdminServices() {
       await adminApi.approveService(service.id);
       toast.current?.show({
         severity: 'success',
-        summary: 'Approved',
-        detail: 'Service approved successfully',
+        summary: t('Approved'),
+        detail: t('Service approved successfully'),
       });
       loadServices();
       setDetailsVisible(false);
     } catch (error) {
       toast.current?.show({
         severity: 'error',
-        summary: 'Error',
-        detail: 'Failed to approve service',
+        summary: t('Error'),
+        detail: t('Failed to approve service'),
       });
     } finally {
       setProcessing(false);
@@ -117,8 +118,8 @@ export default function AdminServices() {
       await adminApi.rejectService(selectedService.id, rejectReason);
       toast.current?.show({
         severity: 'info',
-        summary: 'Rejected',
-        detail: 'Service rejected',
+        summary: t('Rejected'),
+        detail: t('Service rejected'),
       });
       loadServices();
       setRejectDialogVisible(false);
@@ -127,8 +128,8 @@ export default function AdminServices() {
     } catch (error) {
       toast.current?.show({
         severity: 'error',
-        summary: 'Error',
-        detail: 'Failed to reject service',
+        summary: t('Error'),
+        detail: t('Failed to reject service'),
       });
     } finally {
       setProcessing(false);
@@ -140,23 +141,23 @@ export default function AdminServices() {
       await adminApi.toggleFeatured(service.id);
       toast.current?.show({
         severity: 'success',
-        summary: 'Updated',
-        detail: service.isFeatured ? 'Service unfeatured' : 'Service featured',
+        summary: t('Updated'),
+        detail: service.isFeatured ? t('Service unfeatured') : t('Service featured'),
       });
       loadServices();
     } catch (error) {
       toast.current?.show({
         severity: 'error',
-        summary: 'Error',
-        detail: 'Failed to update service',
+        summary: t('Error'),
+        detail: t('Failed to update service'),
       });
     }
   };
 
   const handleDelete = (service: Service) => {
     confirmDialog({
-      message: 'Are you sure you want to delete this service?',
-      header: 'Delete Service',
+      message: t('Are you sure you want to delete this service?'),
+      header: t('Delete Service'),
       icon: 'pi pi-exclamation-triangle',
       acceptClassName: 'p-button-danger',
       accept: async () => {
@@ -164,15 +165,15 @@ export default function AdminServices() {
           await adminApi.deleteService(service.id);
           toast.current?.show({
             severity: 'success',
-            summary: 'Deleted',
-            detail: 'Service deleted successfully',
+            summary: t('Deleted'),
+            detail: t('Service deleted successfully'),
           });
           loadServices();
         } catch (error) {
           toast.current?.show({
             severity: 'error',
-            summary: 'Error',
-            detail: 'Failed to delete service',
+            summary: t('Error'),
+            detail: t('Failed to delete service'),
           });
         }
       },
@@ -209,7 +210,7 @@ export default function AdminServices() {
     <div className="flex gap-2">
       <Button
         icon="pi pi-eye"
-        aria-label="View details"
+        aria-label={t('View details')}
         className="p-button-rounded p-button-text"
         onClick={() => {
           setSelectedService(rowData);
@@ -220,12 +221,12 @@ export default function AdminServices() {
         icon={rowData.isFeatured ? 'pi pi-star-fill' : 'pi pi-star'}
         className={`p-button-rounded p-button-text ${rowData.isFeatured ? 'text-yellow-500' : ''}`}
         onClick={() => handleToggleFeatured(rowData)}
-        tooltip={rowData.isFeatured ? 'Unfeature' : 'Feature'}
-        aria-label={rowData.isFeatured ? 'Unfeature' : 'Feature'}
+        tooltip={rowData.isFeatured ? t('Unfeature') : t('Feature')}
+        aria-label={rowData.isFeatured ? t('Unfeature') : t('Feature')}
       />
       <Button
         icon="pi pi-trash"
-        aria-label="Delete"
+        aria-label={t('Delete')}
         className="p-button-rounded p-button-text p-button-danger"
         onClick={() => handleDelete(rowData)}
       />
@@ -233,11 +234,11 @@ export default function AdminServices() {
   );
 
   const statusOptions = [
-    { label: 'All Status', value: '' },
-    { label: 'Draft', value: 'draft' },
-    { label: 'Pending', value: 'pending' },
-    { label: 'Approved', value: 'approved' },
-    { label: 'Rejected', value: 'rejected' },
+    { label: t('All Status'), value: '' },
+    { label: t('Draft'), value: 'draft' },
+    { label: t('Pending'), value: 'pending' },
+    { label: t('Approved'), value: 'approved' },
+    { label: t('Rejected'), value: 'rejected' },
   ];
 
   const header = (
@@ -248,7 +249,7 @@ export default function AdminServices() {
           <InputText
             value={globalFilter}
             onChange={(e) => setGlobalFilter(e.target.value)}
-            placeholder="Search services..."
+            placeholder={t('Search services...')}
             onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
           />
         </span>
@@ -258,25 +259,25 @@ export default function AdminServices() {
           options={statusOptions}
           optionLabel="label"
           optionValue="value"
-          placeholder="Status"
+          placeholder={t('Status')}
         />
         <Dropdown
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.value ?? '')}
-          options={[{ label: 'All Categories', value: '' }, ...categories.map((c) => ({ label: c.name, value: c.slug }))]}
+          options={[{ label: t('All Categories'), value: '' }, ...categories.map((c) => ({ label: c.name, value: c.slug }))]}
           optionLabel="label"
           optionValue="value"
-          placeholder="Category"
+          placeholder={t('Category')}
         />
       </div>
-      <span className="text-color-secondary">{totalRecords} services total</span>
+      <span className="text-color-secondary">{tn('{{count}} service in total', '{{count}} services in total', totalRecords)}</span>
     </div>
   );
 
   if (loading && services.length === 0) {
     return (
       <div>
-        <h2 className="text-2xl font-bold mb-4">Services</h2>
+        <h2 className="text-2xl font-bold mb-4">{t('Services')}</h2>
         <Card>
           <Skeleton height="400px" />
         </Card>
@@ -289,12 +290,12 @@ export default function AdminServices() {
       <Toast ref={toast} />
       <ConfirmDialog />
 
-      <h2 className="text-2xl font-bold mb-4">Services</h2>
+      <h2 className="text-2xl font-bold mb-4">{t('Services')}</h2>
 
       <Card>
         <DataTable
           value={services}
-          responsiveLayout="scroll"
+          responsiveLayout="stack" breakpoint="767.98px"
           paginator
           lazy
           first={first}
@@ -303,21 +304,21 @@ export default function AdminServices() {
           onPage={(e) => setFirst(e.first)}
           loading={loading}
           header={header}
-          emptyMessage="No services found"
+          emptyMessage={t('No services found')}
         >
-          <Column header="Image" body={imageTemplate} style={{ width: '80px' }} />
-          <Column field="name" header="Name" sortable />
-          <Column field="provider.businessName" header="Provider" />
-          <Column field="category.name" header="Category" />
-          <Column field="basePrice" header="Price" body={(row) => formatTND(row.basePrice)} sortable />
+          <Column header={t('Image')} body={imageTemplate} style={{ width: '80px' }} />
+          <Column field="name" header={t('Name')} sortable />
+          <Column field="provider.businessName" header={t('Provider')} />
+          <Column field="category.name" header={t('Category')} />
+          <Column field="basePrice" header={t('Price')} body={(row) => formatTND(row.basePrice)} sortable />
           <Column
             field="status"
-            header="Status"
+            header={t('Status')}
             body={(row) => <Tag value={row.status} severity={getStatusSeverity(row.status)} />}
           />
           <Column
             field="isFeatured"
-            header="Featured"
+            header={t('Featured')}
             body={(row) =>
               row.isFeatured ? <i className="pi pi-star-fill text-yellow-500" /> : <i className="pi pi-star text-color-secondary" />
             }
@@ -328,7 +329,7 @@ export default function AdminServices() {
 
       {/* Service Details Dialog */}
       <Dialog
-        header="Service Details"
+        header={t('Service Details')}
         visible={detailsVisible}
         onHide={() => setDetailsVisible(false)}
         style={{ width: '700px' }}
@@ -337,13 +338,13 @@ export default function AdminServices() {
           selectedService?.status === ServiceStatus.PENDING && (
             <div className="flex justify-content-end gap-2">
               <Button
-                label="Reject"
+                label={t('Reject')}
                 icon="pi pi-times"
                 className="p-button-danger p-button-outlined"
                 onClick={() => setRejectDialogVisible(true)}
               />
               <Button
-                label="Approve"
+                label={t('Approve')}
                 icon="pi pi-check"
                 onClick={() => handleApprove(selectedService)}
                 loading={processing}
@@ -354,7 +355,7 @@ export default function AdminServices() {
       >
         {selectedService && (
           <TabView>
-            <TabPanel header="Details">
+            <TabPanel header={t('Details')}>
               {/* Images */}
               {selectedService.images && selectedService.images.length > 0 && (
                 <div className="flex gap-2 mb-4 overflow-x-auto">
@@ -362,7 +363,7 @@ export default function AdminServices() {
                     <img
                       key={i}
                       src={img.url}
-                      alt={`Service ${i + 1}`}
+                      alt={t('Service photo {{n}}', { n: i + 1 })}
                       className="border-round flex-shrink-0"
                       style={{ width: '140px', height: '90px', objectFit: 'cover' }}
                     />
@@ -377,19 +378,19 @@ export default function AdminServices() {
               {/* Info Grid */}
               <div className="grid m-0">
                 <div className="col-6 pl-0">
-                  <span className="text-color-secondary text-sm">Category</span>
+                  <span className="text-color-secondary text-sm">{t('Category')}</span>
                   <p className="mt-1 mb-0 font-medium">{selectedService.category?.name || '-'}</p>
                 </div>
                 <div className="col-6 pr-0">
-                  <span className="text-color-secondary text-sm">Location</span>
+                  <span className="text-color-secondary text-sm">{t('Location')}</span>
                   <p className="mt-1 mb-0 font-medium">{selectedService.location || '-'}</p>
                 </div>
                 <div className="col-6 pl-0">
-                  <span className="text-color-secondary text-sm">Base Price</span>
+                  <span className="text-color-secondary text-sm">{t('Base Price')}</span>
                   <p className="mt-1 mb-0 font-bold text-primary">{formatTND(selectedService.basePrice)}</p>
                 </div>
                 <div className="col-6 pr-0">
-                  <span className="text-color-secondary text-sm">Status</span>
+                  <span className="text-color-secondary text-sm">{t('Status')}</span>
                   <div className="mt-1">
                     <Tag value={selectedService.status} severity={getStatusSeverity(selectedService.status)} />
                   </div>
@@ -397,7 +398,7 @@ export default function AdminServices() {
               </div>
             </TabPanel>
 
-            <TabPanel header="Provider">
+            <TabPanel header={t('Provider')}>
               <div className="flex align-items-center gap-3">
                 {selectedService.provider?.logo ? (
                   <img
@@ -420,7 +421,7 @@ export default function AdminServices() {
               </div>
             </TabPanel>
 
-            <TabPanel header="Packages">
+            <TabPanel header={t('Packages')}>
               {selectedService.packages && selectedService.packages.length > 0 ? (
                 <div className="flex flex-column gap-2">
                   {selectedService.packages.map((pkg, index) => (
@@ -439,7 +440,7 @@ export default function AdminServices() {
                 </div>
               ) : (
                 <div className="empty-state flex align-items-center justify-content-center flex-1">
-                  <p className="text-color-secondary m-0">No packages available</p>
+                  <p className="text-color-secondary m-0">{t('No packages available')}</p>
                 </div>
               )}
             </TabPanel>
@@ -449,19 +450,19 @@ export default function AdminServices() {
 
       {/* Reject Dialog */}
       <Dialog
-        header="Reject Service"
+        header={t('Reject Service')}
         visible={rejectDialogVisible}
         onHide={() => setRejectDialogVisible(false)}
         style={{ width: '400px' }}
         footer={
           <div className="flex justify-content-end gap-2">
             <Button
-              label="Cancel"
+              label={t('Cancel')}
               className="p-button-text"
               onClick={() => setRejectDialogVisible(false)}
             />
             <Button
-              label="Reject"
+              label={t('Reject')}
               icon="pi pi-times"
               className="p-button-danger"
               onClick={handleReject}
@@ -470,13 +471,13 @@ export default function AdminServices() {
           </div>
         }
       >
-        <p className="text-color-secondary mb-3">Provide a reason for rejection:</p>
+        <p className="text-color-secondary mb-3">{t('Provide a reason for rejection:')}</p>
         <InputTextarea
           value={rejectReason}
           onChange={(e) => setRejectReason(e.target.value)}
           rows={3}
           className="w-full"
-          placeholder="Reason for rejection..."
+          placeholder={t('Reason for rejection...')}
         />
       </Dialog>
     </div>

@@ -110,7 +110,8 @@ Outcome: a polished, localized product that operations can scale.
 - [x] **U6** Accessibility pass: all icon buttons named, all form labels linked, skip links, keyboard-usable conversation list, focus outlines, image alt text, reduced motion
 - [~] **U4** i18n: French (default), Arabic (RTL), English
     - Done: i18next setup, language switcher, `?lang=` links, RTL layout, localized calendars and dates, Tunisian amount format in Arabic ("1 500 د.ت"); public site, sign-in/up and the whole couple area translated (435 strings, fr + ar)
-    - To do: provider workspace and admin screens; texts that come from the server (notifications, emails, error messages); review of the Arabic wording by a native speaker
+    - Done: provider workspace and admin screens (about 680 more strings, whole sentences with placeholders); times always 24-hour
+    - To do: texts that come from the server (notifications, emails, error messages); review of the Arabic wording by a native speaker
 - [ ] **B1** Online deposits through a local Tunisian gateway, behind a gateway-agnostic payment interface (gateway chosen first; confirm licensing for collecting on behalf of vendors)
 
 ## Phase 3 — Growth (next quarter)

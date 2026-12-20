@@ -5,6 +5,7 @@ import { providerBookingsApi } from '../../api/client';
 import { Booking } from '../../types';
 import { formatDate, formatTND } from '../../utils/format';
 import { balanceDue } from '../../utils/payments';
+import { t, tn } from '../../i18n';
 
 interface Inbox {
   pendingRequests: { count: number; items: Booking[] };
@@ -14,14 +15,14 @@ interface Inbox {
 }
 
 const clientName = (b: Booking) =>
-  (b.client ? `${b.client.firstName ?? ''} ${b.client.lastName ?? ''}`.trim() : b.clientName?.trim()) || 'Client';
+  (b.client ? `${b.client.firstName ?? ''} ${b.client.lastName ?? ''}`.trim() : b.clientName?.trim()) || t('Client');
 
 /** "3 h", "2 days": how long a request has been waiting. */
 function waitingFor(createdAt: string): string {
   const hours = Math.max(0, Math.round((Date.now() - new Date(createdAt).getTime()) / 3_600_000));
-  if (hours < 24) return `${hours} h`;
+  if (hours < 24) return t('{{hours}} h', { hours });
   const days = Math.round(hours / 24);
-  return `${days} day${days > 1 ? 's' : ''}`;
+  return tn('{{count}} day', '{{count}} days', days);
 }
 
 function InboxSection({
@@ -96,29 +97,29 @@ export default function ActionInbox() {
   return (
     <div className="dashboard-panel mb-3" aria-labelledby="inbox-title">
       <div className="dashboard-panel-head">
-        <h2 id="inbox-title" className="dashboard-panel-title">Needs your attention</h2>
+        <h2 id="inbox-title" className="dashboard-panel-title">{t('Needs your attention')}</h2>
       </div>
 
       {nothingToDo ? (
         <p className="text-color-secondary m-0">
           <i className="pi pi-check-circle text-green-500 mr-2" aria-hidden="true" />
-          You're all caught up: no requests waiting, nothing to collect this month.
+          {t("You're all caught up: no requests waiting, nothing to collect this month.")}
         </p>
       ) : (
         <div className="inbox-grid">
           <InboxSection
             icon="pi pi-inbox"
             tone="amber"
-            title={`${pendingRequests.count} request${pendingRequests.count > 1 ? 's' : ''} to answer`}
+            title={tn('{{count}} request to answer', '{{count}} requests to answer', pendingRequests.count)}
             empty={pendingRequests.count === 0}
-            link={{ to: '/provider/bookings?status=pending', label: 'See all' }}
+            link={{ to: '/provider/bookings?status=pending', label: t('See all') }}
           >
             {pendingRequests.items.map((b) => (
               <InboxRow
                 key={b.id}
                 booking={b}
                 detail={formatDate(b.eventDate)}
-                aside={`waiting ${waitingFor(b.createdAt)}`}
+                aside={t('waiting {{time}}', { time: waitingFor(b.createdAt) })}
               />
             ))}
           </InboxSection>
@@ -126,7 +127,7 @@ export default function ActionInbox() {
           <InboxSection
             icon="pi pi-wallet"
             tone="red"
-            title="To collect before the event"
+            title={t('To collect before the event')}
             empty={dues.length === 0}
           >
             {dues.map((b) => (
@@ -134,7 +135,7 @@ export default function ActionInbox() {
                 key={b.id}
                 booking={b}
                 detail={formatDate(b.eventDate)}
-                aside={`${formatTND(balanceDue(b.total, b.amountPaid))} due`}
+                aside={t('{{amount}} due', { amount: formatTND(balanceDue(b.total, b.amountPaid)) })}
               />
             ))}
           </InboxSection>
@@ -142,9 +143,9 @@ export default function ActionInbox() {
           <InboxSection
             icon="pi pi-calendar"
             tone="blue"
-            title="This week"
+            title={t('This week')}
             empty={thisWeek.length === 0}
-            link={{ to: '/provider/calendar', label: 'Calendar' }}
+            link={{ to: '/provider/calendar', label: t('Calendar') }}
           >
             {thisWeek.map((b) => (
               <InboxRow
@@ -158,11 +159,11 @@ export default function ActionInbox() {
           <InboxSection
             icon="pi pi-check-square"
             tone="green"
-            title="Mark as completed"
+            title={t('Mark as completed')}
             empty={toComplete.length === 0}
           >
             {toComplete.map((b) => (
-              <InboxRow key={b.id} booking={b} detail={`took place ${formatDate(b.eventDate)}`} />
+              <InboxRow key={b.id} booking={b} detail={t('took place {{date}}', { date: formatDate(b.eventDate) })} />
             ))}
           </InboxSection>
         </div>

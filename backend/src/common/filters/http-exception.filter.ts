@@ -4,11 +4,18 @@ import {
   ArgumentsHost,
   HttpException,
   HttpStatus,
+  Logger,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
+import { QueryFailedError } from 'typeorm';
+
+/** Postgres "invalid input syntax", e.g. a malformed UUID in a route parameter. */
+const PG_INVALID_TEXT_REPRESENTATION = '22P02';
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
+  private readonly logger = new Logger(HttpExceptionFilter.name);
+
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
@@ -32,8 +39,18 @@ export class HttpExceptionFilter implements ExceptionFilter {
           message = 'Validation failed';
         }
       }
-    } else if (exception instanceof Error) {
-      message = exception.message;
+    } else if (
+      exception instanceof QueryFailedError &&
+      (exception as QueryFailedError & { code?: string }).code === PG_INVALID_TEXT_REPRESENTATION
+    ) {
+      status = HttpStatus.BAD_REQUEST;
+      message = 'Invalid identifier';
+    } else {
+      // Unexpected errors: log the details, but don't send internals (SQL, stack) to clients.
+      this.logger.error(
+        `${request.method} ${request.url}`,
+        exception instanceof Error ? exception.stack : String(exception),
+      );
     }
 
     response.status(status).json({

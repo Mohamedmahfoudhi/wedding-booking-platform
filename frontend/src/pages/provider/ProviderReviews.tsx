@@ -9,6 +9,7 @@ import { Skeleton } from 'primereact/skeleton';
 import { Paginator, PaginatorPageChangeEvent } from 'primereact/paginator';
 import { reviewsApi, providerServicesApi } from '../../api/client';
 import { Review, Service } from '../../types';
+import { localeTag, t, tn } from '../../i18n';
 
 export default function ProviderReviews() {
   const toast = useRef<Toast>(null);
@@ -99,16 +100,16 @@ export default function ProviderReviews() {
       await reviewsApi.respond(selectedReview.id, responseText);
       toast.current?.show({
         severity: 'success',
-        summary: 'Success',
-        detail: 'Response submitted successfully',
+        summary: t('Success'),
+        detail: t('Response submitted successfully'),
       });
       setResponseDialogVisible(false);
       loadReviews();
     } catch {
       toast.current?.show({
         severity: 'error',
-        summary: 'Error',
-        detail: 'Failed to submit response',
+        summary: t('Error'),
+        detail: t('Failed to submit response'),
       });
     } finally {
       setSaving(false);
@@ -154,7 +155,7 @@ export default function ProviderReviews() {
     <div>
       <Toast ref={toast} />
 
-      <h2 className="text-2xl font-bold mb-4">Reviews</h2>
+      <h2 className="text-2xl font-bold mb-4">{t('Reviews')}</h2>
 
       <div className="grid">
         {/* Rating overview */}
@@ -164,7 +165,7 @@ export default function ProviderReviews() {
               <p className="reviews-stat-avg">{stats.avgRating.toFixed(1)}</p>
               <Rating value={stats.avgRating} readOnly cancel={false} />
               <p className="reviews-stat-count">
-                Based on {stats.totalReviews} review{stats.totalReviews === 1 ? '' : 's'}
+                {tn('Based on {{count}} review', 'Based on {{count}} reviews', stats.totalReviews)}
               </p>
             </div>
             <div className="reviews-stat-bars">
@@ -179,7 +180,7 @@ export default function ProviderReviews() {
         <div className="col-12 lg:col-8">
           <div className="dashboard-panel">
             <div className="dashboard-panel-head">
-              <h2 className="dashboard-panel-title">All reviews</h2>
+              <h2 className="dashboard-panel-title">{t('All reviews')}</h2>
               <Dropdown
                 value={selectedService}
                 onChange={(e) => {
@@ -187,10 +188,10 @@ export default function ProviderReviews() {
                   setPage(1);
                 }}
                 options={[
-                  { label: 'All services', value: null },
+                  { label: t('All services'), value: null },
                   ...services.map((s) => ({ label: s.name, value: s.id })),
                 ]}
-                placeholder="Filter by service"
+                placeholder={t('Filter by service')}
                 className="w-15rem"
               />
             </div>
@@ -201,9 +202,9 @@ export default function ProviderReviews() {
                   <i className="pi pi-star" />
                 </div>
                 <h3 style={{ margin: '0 0 0.5rem 0', color: 'var(--text-color)' }}>
-                  No reviews yet
+                  {t('No reviews yet')}
                 </h3>
-                <p>Reviews will appear here once customers complete their bookings.</p>
+                <p>{t('Reviews will appear here once customers complete their bookings.')}</p>
               </div>
             ) : (
               <div>
@@ -220,7 +221,7 @@ export default function ProviderReviews() {
                           </div>
                           <span className="service-review-date">
                             {review.service?.name && `${review.service.name} · `}
-                            {new Date(review.createdAt).toLocaleDateString()}
+                            {new Date(review.createdAt).toLocaleDateString(localeTag())}
                           </span>
                         </div>
                       </div>
@@ -232,10 +233,10 @@ export default function ProviderReviews() {
 
                     {review.providerResponse ? (
                       <div className="service-review-response">
-                        <span className="service-review-response-label">Your response</span>
+                        <span className="service-review-response-label">{t('Your response')}</span>
                         <p>{review.providerResponse}</p>
                         <Button
-                          label="Edit response"
+                          label={t('Edit response')}
                           icon="pi pi-pencil"
                           className="p-button-text p-button-sm mt-2"
                           onClick={() => handleOpenResponse(review)}
@@ -243,7 +244,7 @@ export default function ProviderReviews() {
                       </div>
                     ) : (
                       <Button
-                        label="Respond to review"
+                        label={t('Respond to review')}
                         icon="pi pi-reply"
                         className="p-button-outlined p-button-sm mt-3"
                         onClick={() => handleOpenResponse(review)}
@@ -269,19 +270,19 @@ export default function ProviderReviews() {
 
       {/* Response Dialog */}
       <Dialog
-        header={selectedReview?.providerResponse ? 'Edit response' : 'Respond to review'}
+        header={selectedReview?.providerResponse ? t('Edit response') : t('Respond to review')}
         visible={responseDialogVisible}
         onHide={() => setResponseDialogVisible(false)}
         style={{ width: '540px' }}
         footer={
           <div className="flex justify-content-end gap-2">
             <Button
-              label="Cancel"
+              label={t('Cancel')}
               className="p-button-text"
               onClick={() => setResponseDialogVisible(false)}
             />
             <Button
-              label="Submit response"
+              label={t('Submit response')}
               icon="pi pi-check"
               onClick={handleSubmitResponse}
               loading={saving}
@@ -303,7 +304,7 @@ export default function ProviderReviews() {
                       {selectedReview.client?.firstName} {selectedReview.client?.lastName}
                     </div>
                     <span className="service-review-date">
-                      {new Date(selectedReview.createdAt).toLocaleDateString()}
+                      {new Date(selectedReview.createdAt).toLocaleDateString(localeTag())}
                     </span>
                   </div>
                 </div>
@@ -315,16 +316,16 @@ export default function ProviderReviews() {
             </div>
 
             <div className="field">
-              <label htmlFor="your-response" className="block font-medium mb-2">Your response</label>
+              <label htmlFor="your-response" className="block font-medium mb-2">{t('Your response')}</label>
               <InputTextarea id="your-response"
                 value={responseText}
                 onChange={(e) => setResponseText(e.target.value)}
                 rows={4}
                 className="w-full"
-                placeholder="Write your response..."
+                placeholder={t('Write your response...')}
               />
               <small className="text-color-secondary block mt-2">
-                Be professional and courteous. Your response will be visible to all users.
+                {t('Be professional and courteous. Your response will be visible to all users.')}
               </small>
             </div>
           </div>

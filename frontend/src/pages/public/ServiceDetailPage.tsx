@@ -14,7 +14,7 @@ import { servicesApi, bookingsApi, favoritesApi, availabilityApi } from '../../a
 import { PriceType, Service, ServicePackage, Review } from '../../types';
 import { Dropdown } from 'primereact/dropdown';
 import { InputNumber } from 'primereact/inputnumber';
-import { capacityLabel, priceLabel } from '../../utils/pricing';
+import { bookedHours, capacityLabel, priceLabel, servicePriceFor } from '../../utils/pricing';
 import { apiErrorMessage } from '../../utils/bookingStatus';
 import {
   BookingIntent,
@@ -272,7 +272,7 @@ export default function ServiceDetailPage() {
     bookingPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   const calculateTotalPrice = () => {
-    let total = Number(service?.basePrice ?? 0);
+    let total = service ? servicePriceFor(service, startTime, endTime) : 0;
     selectedPackages.forEach((pkgId) => {
       const pkg = service?.packages?.find((p) => p.id === pkgId);
       if (pkg) total += Number(pkg.price);
@@ -393,10 +393,18 @@ export default function ServiceDetailPage() {
                         {service.location}
                       </span>
                     )}
-                    <span className="service-meta-item">
-                      <Rating value={Number(service.avgRating) || 0} readOnly cancel={false} />
-                      <span>({tn('{{count}} review', '{{count}} reviews', service.reviewCount || 0)})</span>
-                    </span>
+                    {(service.reviewCount || 0) > 0 ? (
+                      <span className="service-meta-item">
+                        <Rating value={Number(service.avgRating) || 0} readOnly cancel={false} />
+                        <span>({tn('{{count}} review', '{{count}} reviews', service.reviewCount || 0)})</span>
+                      </span>
+                    ) : (
+                      // Five empty stars would read as a bad rating; say it's new instead.
+                      <span className="service-meta-item">
+                        <i className="pi pi-bolt" aria-hidden="true" />
+                        {t('New on WeddingBook')}
+                      </span>
+                    )}
                   </div>
                 </div>
                 <Button
@@ -409,7 +417,7 @@ export default function ServiceDetailPage() {
       />
               </div>
 
-              <TabView>
+              <TabView className="service-detail-tabs">
                 <TabPanel header={t('Description')}>
                   <div className="service-section">
                     {service.description ? (
@@ -552,7 +560,7 @@ export default function ServiceDetailPage() {
                         tabIndex={0}
                       >
                         <i
-                          className={active ? 'pi pi-check-circle text-primary' : 'pi pi-circle'}
+                          className={active ? 'pi pi-check-square text-primary' : 'pi pi-stop'}
                           style={{ fontSize: '1.1rem' }}
                         />
                         <span className="service-addon-name">{pkg.name}</span>
@@ -666,8 +674,19 @@ export default function ServiceDetailPage() {
 
           <div className="confirm-booking-lines">
             <div className="confirm-booking-line">
-              <span>{service.name}</span>
-              <span>{formatTND(service.basePrice)}</span>
+              <span>
+                {service.name}
+                {isHourly && bookedHours(startTime, endTime) != null && (
+                  <span className="text-color-secondary">
+                    {' · '}
+                    {t('{{price}} × {{hours}} h', {
+                      price: formatTND(service.basePrice),
+                      hours: String(bookedHours(startTime, endTime)).replace('.', ','),
+                    })}
+                  </span>
+                )}
+              </span>
+              <span>{formatTND(servicePriceFor(service, startTime, endTime))}</span>
             </div>
             {service.packages
               ?.filter((pkg) => selectedPackages.includes(pkg.id))
