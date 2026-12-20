@@ -37,6 +37,13 @@ export class ProviderProfile {
   @Column({ name: 'cover_image', length: 500, nullable: true })
   coverImage: string;
 
+  // Social profiles (full URLs or handles), shown on the public profile
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  instagram: string | null;
+
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  facebook: string | null;
+
   @Column({ length: 20, nullable: true })
   phone: string;
 
@@ -66,6 +73,34 @@ export class ProviderProfile {
 
   @Column({ name: 'is_featured', default: false })
   isFeatured: boolean;
+
+  // Maximum confirmed events per day across all of this provider's services
+  // (a venue hosts 1, a caterer may serve several). Null = no provider-wide limit.
+  @Column({ name: 'max_events_per_day', type: 'int', nullable: true })
+  maxEventsPerDay: number | null;
+
+  // Shown to couples before they book: flexible | moderate | strict
+  @Column({ name: 'cancellation_policy', type: 'varchar', length: 20, default: 'moderate' })
+  cancellationPolicy: string;
+
+  // What an admin checked before granting the Verified badge (and any note)
+  @Column({ name: 'verification_checklist', type: 'jsonb', nullable: true })
+  verificationChecklist: Record<string, boolean> | null;
+
+  @Column({ name: 'verification_note', type: 'text', nullable: true })
+  verificationNote: string | null;
+
+  // Subscription: plan in force and its end date (null for the free plan).
+  // Kept current by BillingService (on payment) and its daily job (on expiry).
+  @Column({ name: 'plan_code', type: 'varchar', length: 20, default: 'free' })
+  planCode: string;
+
+  @Column({ name: 'plan_expires_at', type: 'date', nullable: true })
+  planExpiresAt: string | null;
+
+  // Copy of the plan's searchBoost while the plan is active (search ordering)
+  @Column({ name: 'search_rank', type: 'int', default: 0 })
+  searchRank: number;
 
   @Column({ name: 'stripe_account_id', length: 255, nullable: true })
   stripeAccountId: string;

@@ -4,6 +4,7 @@ import { Provider } from 'react-redux';
 import { BrowserRouter } from 'react-router-dom';
 import { PrimeReactProvider } from 'primereact/api';
 import { store } from './store';
+import { currentLanguage } from './i18n';
 import App from './App';
 
 // PrimeReact styles
@@ -17,7 +18,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <Provider store={store}>
       <BrowserRouter>
-        <PrimeReactProvider>
+        <PrimeReactProvider value={{ locale: currentLanguage() }}>
           <App />
         </PrimeReactProvider>
       </BrowserRouter>

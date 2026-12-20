@@ -84,6 +84,11 @@ export class Service {
   @Column({ name: 'is_featured', default: false })
   isFeatured: boolean;
 
+  // Paid featured placement in force until this date (null when none).
+  // Set when a placement starts, cleared by the daily billing job.
+  @Column({ name: 'featured_until', type: 'date', nullable: true })
+  featuredUntil: string | null;
+
   @Column({
     type: 'enum',
     enum: ServiceStatus,

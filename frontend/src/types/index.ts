@@ -44,6 +44,12 @@ export interface ProviderProfile {
   reviewCount: number;
   createdAt: string;
   user?: User;
+  cancellationPolicy?: string;
+  maxEventsPerDay?: number | null;
+  instagram?: string | null;
+  facebook?: string | null;
+  verificationChecklist?: Record<string, boolean> | null;
+  verificationNote?: string | null;
 }
 
 export interface Category {
@@ -108,6 +114,7 @@ export interface Service {
   isActive: boolean;
   isFeatured: boolean;
   status: ServiceStatus;
+  rejectionReason?: string;
   avgRating: number;
   reviewCount: number;
   bookingCount: number;
@@ -133,6 +140,12 @@ export enum BookingSource {
   SAAS = 'saas',
 }
 
+export interface BookingAddon {
+  id: string;
+  name: string;
+  price: number;
+}
+
 export interface Booking {
   id: string;
   bookingNumber: string;
@@ -144,6 +157,7 @@ export interface Booking {
   startTime?: string;
   endTime?: string;
   guestCount?: number;
+  eventType?: string | null;
   source: BookingSource;
   status: BookingStatus;
   subtotal: number;
@@ -152,6 +166,7 @@ export interface Booking {
   depositAmount?: number;
   depositPaid: boolean;
   fullyPaid: boolean;
+  amountPaid?: number;
   notes?: string;
   clientName?: string;
   clientEmail?: string;
@@ -164,6 +179,8 @@ export interface Booking {
   client?: User;
   provider?: ProviderProfile;
   package?: ServicePackage;
+  addons?: BookingAddon[] | null;
+  review?: Review | null;
 }
 
 export interface Review {
@@ -227,6 +244,8 @@ export interface Notification {
   createdAt: string;
 }
 
+export type PaymentMethod = 'cash' | 'bank_transfer' | 'cheque' | 'card_terminal' | 'online';
+
 export interface Payment {
   id: string;
   bookingId: string;
@@ -235,10 +254,31 @@ export interface Payment {
   currency: string;
   type: 'deposit' | 'full' | 'remaining';
   status: 'pending' | 'processing' | 'succeeded' | 'failed' | 'refunded' | 'partially_refunded';
-  method?: string;
+  method?: PaymentMethod | null;
+  paidAt?: string | null;
+  reference?: string | null;
+  note?: string | null;
+  recordedById?: string | null;
   refundAmount?: number;
   refundReason?: string;
   createdAt: string;
+}
+
+export interface BookingPaymentSummary {
+  total: number;
+  amountPaid: number;
+  balanceDue: number;
+  depositAmount: number | null;
+  depositPaid: boolean;
+  fullyPaid: boolean;
+}
+
+export interface RecordPaymentInput {
+  amount: number;
+  method: Exclude<PaymentMethod, 'online'>;
+  paidAt?: string;
+  reference?: string;
+  note?: string;
 }
 
 export interface ApiResponse<T> {
@@ -279,4 +319,59 @@ export interface ServiceFilters {
   sortOrder?: 'asc' | 'desc';
   page?: number;
   limit?: number;
+}
+
+// ---------- Billing (vendor subscriptions and featured placements)
+
+export interface SubscriptionPlan {
+  id: string;
+  code: 'free' | 'pro' | 'premium' | string;
+  name: string;
+  description?: string | null;
+  priceMonthly: number | string;
+  maxServices: number | null;
+  maxPhotosPerService: number | null;
+  searchBoost: number;
+  isActive: boolean;
+  displayOrder: number;
+}
+
+export type InvoiceStatus = 'pending' | 'paid' | 'cancelled';
+
+export interface VendorInvoice {
+  id: string;
+  number: string;
+  providerId: string;
+  kind: 'subscription' | 'featured';
+  status: InvoiceStatus;
+  description: string;
+  amount: number | string;
+  planCode?: string | null;
+  months?: number | null;
+  serviceId?: string | null;
+  startsOn?: string | null;
+  endsOn?: string | null;
+  paidAt?: string | null;
+  paymentMethod?: string | null;
+  paymentReference?: string | null;
+  createdAt: string;
+  provider?: ProviderProfile;
+  service?: Service | null;
+}
+
+export interface BillingOverview {
+  plan: SubscriptionPlan;
+  planExpiresAt: string | null;
+  plans: SubscriptionPlan[];
+  usage: { services: number; maxServices: number | null };
+  invoices: VendorInvoice[];
+  featured: { weeklyPrice: number; maxWeeks: number };
+  monthOptions: number[];
+  paymentInstructions: string;
+}
+
+export interface BillingSettings {
+  featuredWeeklyPrice: number;
+  featuredSlots: number;
+  paymentInstructions: string;
 }

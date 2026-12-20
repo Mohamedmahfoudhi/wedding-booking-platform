@@ -14,6 +14,27 @@ import { CreateServiceDto } from './dto/create-service.dto';
 import { UpdateServiceDto } from './dto/update-service.dto';
 import { ServiceFiltersDto } from './dto/service-filters.dto';
 import { CreatePackageDto } from './dto/create-package.dto';
+import { BillingService } from '../billing/billing.service';
+import { Booking } from '../../database/entities/booking.entity';
+
+const todayLocal = () => {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+};
+
+/** Public listings show the Featured badge for admin-featured and paid placements alike. */
+function markFeatured(service: Service): Service {
+  if (!service.isFeatured && service.featuredUntil && service.featuredUntil >= todayLocal()) {
+    service.isFeatured = true;
+  }
+  return service;
+}
+
+/** Escapes LIKE wildcards so user input is matched literally. */
+function escapeLike(value: string): string {
+  return value.replace(/[%_\\]/g, '\\$&');
+}
 
 @Injectable()
 export class ServicesService {
@@ -26,9 +47,14 @@ export class ServicesService {
     private readonly packageRepository: Repository<ServicePackage>,
     @InjectRepository(ProviderProfile)
     private readonly providerRepository: Repository<ProviderProfile>,
+    private readonly billingService: BillingService,
   ) {}
 
   async create(providerId: string, createDto: CreateServiceDto & { images?: { url: string }[]; packages?: { name: string; description?: string; price: number }[] }): Promise<Service> {
+    // Plan limits: number of services and photos per service
+    await this.billingService.assertCanAddService(providerId);
+    await this.billingService.assertPhotoLimit(providerId, createDto.images?.length ?? 0);
+
     // Generate unique slug
     let slug = slugify(createDto.name, { lower: true, strict: true });
     const existingSlug = await this.serviceRepository.findOne({
@@ -94,6 +120,18 @@ export class ServicesService {
     return service;
   }
 
+  /** Public detail: approved, visible services only, with their active packages. */
+  async findPublicById(id: string): Promise<Service> {
+    const service = await this.findById(id);
+    if (service.status !== ServiceStatus.APPROVED || !service.isActive) {
+      throw new NotFoundException('Service not found');
+    }
+    service.packages = (service.packages || [])
+      .filter((pkg) => pkg.isActive)
+      .sort((a, b) => a.displayOrder - b.displayOrder);
+    return markFeatured(service);
+  }
+
   async findByIdForProvider(id: string, providerId: string): Promise<Service> {
     const service = await this.findById(id);
 
@@ -114,6 +152,15 @@ export class ServicesService {
     // Extract images and packages from DTO to handle separately
     const { images, packages, ...serviceData } = updateDto;
 
+    // Photo limit applies only when photos are added, so services created
+    // before a plan change (or a downgrade) can still be edited.
+    if (images !== undefined) {
+      const currentCount = await this.imageRepository.count({ where: { serviceId: id } });
+      if (images.length > currentCount) {
+        await this.billingService.assertPhotoLimit(providerId, images.length);
+      }
+    }
+
     // If updating name, update slug
     if (serviceData.name && serviceData.name !== service.name) {
       let slug = slugify(serviceData.name, { lower: true, strict: true });
@@ -124,6 +171,16 @@ export class ServicesService {
         slug = `${slug}-${Date.now()}`;
       }
       (serviceData as Partial<Service>).slug = slug;
+    }
+
+    // Editing a rejected service resubmits it for review (a visibility toggle
+    // alone does not).
+    const isContentEdit =
+      images !== undefined ||
+      packages !== undefined ||
+      Object.keys(serviceData).some((key) => key !== 'isActive');
+    if (service.status === ServiceStatus.REJECTED && isContentEdit) {
+      service.status = ServiceStatus.PENDING;
     }
 
     Object.assign(service, serviceData);
@@ -140,6 +197,7 @@ export class ServicesService {
           this.imageRepository.create({
             serviceId: id,
             url: img.url,
+            publicId: (img as { publicId?: string }).publicId,
             isPrimary: index === 0,
             displayOrder: index,
           })
@@ -148,28 +206,15 @@ export class ServicesService {
       }
     }
 
-    // Handle packages update if provided
+    // Packages are updated in place so bookings keep pointing at them
     if (packages !== undefined) {
-      // Remove existing packages
-      await this.packageRepository.delete({ serviceId: id });
-
-      // Add new packages
-      if (packages.length > 0) {
-        const packageEntities = packages.map((pkg, index) =>
-          this.packageRepository.create({
-            serviceId: id,
-            name: pkg.name,
-            description: pkg.description || '',
-            price: pkg.price,
-            displayOrder: index,
-          })
-        );
-        await this.packageRepository.save(packageEntities);
-      }
+      await this.syncPackages(id, packages);
     }
 
-    // Return the updated service with relations
-    return this.findById(id);
+    // Return the updated service with its active packages
+    const updated = await this.findById(id);
+    updated.packages = (updated.packages || []).filter((pkg) => pkg.isActive);
+    return updated;
   }
 
   async delete(id: string, providerId: string): Promise<void> {
@@ -211,14 +256,31 @@ export class ServicesService {
       });
     }
 
-    // Location filters
+    // Free-text search
+    const term = filters.q?.trim();
+    if (term) {
+      query.andWhere(
+        `(service.name ILIKE :term
+          OR service.description ILIKE :term
+          OR provider.businessName ILIKE :term
+          OR category.name ILIKE :term)`,
+        { term: `%${escapeLike(term)}%` },
+      );
+    }
+
+    // Location filters. City is typed free-text by providers (provider.city)
+    // and picked from a list on the service form (service.location), so match
+    // either, case-insensitively.
     if (filters.city) {
-      query.andWhere('provider.city = :city', { city: filters.city });
+      query.andWhere(
+        '(LOWER(provider.city) = LOWER(:city) OR LOWER(service.location) = LOWER(:city))',
+        { city: filters.city.trim() },
+      );
     }
 
     if (filters.governorate) {
-      query.andWhere('provider.governorate = :governorate', {
-        governorate: filters.governorate,
+      query.andWhere('LOWER(provider.governorate) = LOWER(:governorate)', {
+        governorate: filters.governorate.trim(),
       });
     }
 
@@ -263,7 +325,19 @@ export class ServicesService {
     const sortField = filters.sortBy || 'createdAt';
     const sortOrder = filters.sortOrder === 'asc' ? 'ASC' : 'DESC';
 
-    switch (sortField) {
+    // Default (relevance) order puts paid placements first, then higher plans.
+    // An explicit sort chosen by the user (price, rating, reviews) is never overridden.
+    const isDefaultOrder = !filters.sortBy || filters.sortBy === 'newest';
+    if (isDefaultOrder) {
+      query
+        .orderBy('service.featuredUntil', 'DESC', 'NULLS LAST')
+        .addOrderBy('provider.searchRank', 'DESC')
+        .addOrderBy('service.createdAt', sortOrder);
+    }
+
+    switch (isDefaultOrder ? 'boosted' : sortField) {
+      case 'boosted':
+        break;
       case 'price':
         query.orderBy('service.basePrice', sortOrder);
         break;
@@ -285,20 +359,24 @@ export class ServicesService {
       .take(limit)
       .getManyAndCount();
 
-    return { services, total };
+    return { services: services.map(markFeatured), total };
   }
 
   async getFeatured(limit = 8): Promise<Service[]> {
-    return this.serviceRepository.find({
-      where: {
-        status: ServiceStatus.APPROVED,
-        isActive: true,
-        isFeatured: true,
-      },
-      relations: ['provider', 'category', 'images'],
-      take: limit,
-      order: { createdAt: 'DESC' },
-    });
+    // Paid placements running today first, then services an admin featured.
+    const services = await this.serviceRepository
+      .createQueryBuilder('service')
+      .leftJoinAndSelect('service.provider', 'provider')
+      .leftJoinAndSelect('service.category', 'category')
+      .leftJoinAndSelect('service.images', 'images')
+      .where('service.status = :status', { status: ServiceStatus.APPROVED })
+      .andWhere('service.isActive = true')
+      .andWhere('(service.isFeatured = true OR service.featuredUntil >= :today)', { today: todayLocal() })
+      .orderBy('service.featuredUntil', 'DESC', 'NULLS LAST')
+      .addOrderBy('service.createdAt', 'DESC')
+      .take(limit)
+      .getMany();
+    return services.map(markFeatured);
   }
 
   // Image management
@@ -312,6 +390,7 @@ export class ServicesService {
     const existingImages = await this.imageRepository.count({
       where: { serviceId },
     });
+    await this.billingService.assertPhotoLimit(providerId, existingImages + images.length);
 
     const newImages = images.map((img, index) =>
       this.imageRepository.create({
@@ -417,7 +496,71 @@ export class ServicesService {
       throw new NotFoundException('Package not found');
     }
 
-    await this.packageRepository.remove(pkg);
+    await this.retirePackage(pkg);
+  }
+
+  /** True when a booking references the package (as its package or in its add-ons). */
+  private async isPackageBooked(packageId: string): Promise<boolean> {
+    const count = await this.packageRepository.manager
+      .getRepository(Booking)
+      .createQueryBuilder('booking')
+      .where('booking.packageId = :packageId', { packageId })
+      .orWhere('booking.addons @> :needle::jsonb', { needle: JSON.stringify([{ id: packageId }]) })
+      .getCount();
+    return count > 0;
+  }
+
+  /** Deletes a package, or hides it when bookings still reference it. */
+  private async retirePackage(pkg: ServicePackage): Promise<void> {
+    if (await this.isPackageBooked(pkg.id)) {
+      await this.packageRepository.update(pkg.id, { isActive: false });
+    } else {
+      await this.packageRepository.remove(pkg);
+    }
+  }
+
+  /**
+   * Makes a service's active packages match the list sent by the form:
+   * known ids are updated, new entries created, missing ones retired.
+   */
+  private async syncPackages(
+    serviceId: string,
+    incoming: { id?: string; name: string; description?: string; price: number }[],
+  ): Promise<void> {
+    const existing = await this.packageRepository.find({ where: { serviceId } });
+    const byId = new Map(existing.map((pkg) => [pkg.id, pkg]));
+    const keep = new Set<string>();
+
+    for (const [index, item] of incoming.entries()) {
+      const current = item.id ? byId.get(item.id) : undefined;
+      if (current) {
+        keep.add(current.id);
+        Object.assign(current, {
+          name: item.name,
+          description: item.description || '',
+          price: item.price,
+          displayOrder: index,
+          isActive: true,
+        });
+        await this.packageRepository.save(current);
+      } else {
+        await this.packageRepository.save(
+          this.packageRepository.create({
+            serviceId,
+            name: item.name,
+            description: item.description || '',
+            price: item.price,
+            displayOrder: index,
+          }),
+        );
+      }
+    }
+
+    for (const pkg of existing) {
+      if (!keep.has(pkg.id) && pkg.isActive) {
+        await this.retirePackage(pkg);
+      }
+    }
   }
 
   // Admin operations

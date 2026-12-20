@@ -8,12 +8,21 @@ import { Tag } from 'primereact/tag';
 import { Skeleton } from 'primereact/skeleton';
 import { providersApi, providerBookingsApi } from '../../api/client';
 import { Booking } from '../../types';
+import { formatDate, formatTND, formatAmount } from '../../utils/format';
+import ActionInbox from '../../components/provider/ActionInbox';
+import ProfileCompleteness from '../../components/provider/ProfileCompleteness';
+import { bookingStatusLabel, bookingStatusSeverity } from '../../utils/bookingStatus';
 
 interface DashboardStats {
   totalBookings: number;
   pendingBookings: number;
+  upcomingBookings: number;
   totalRevenue: number;
-  totalServices: number;
+  collectedThisMonth: number;
+  outstandingBalance: number;
+  activeServices: number;
+  avgRating: number;
+  reviewCount: number;
   monthlyBookings: { month: string; count: number }[];
   recentBookings: Booking[];
 }
@@ -28,14 +37,26 @@ export default function ProviderDashboard() {
 
   const loadDashboardStats = async () => {
     try {
-      const [dashboardRes, recentBookingsRes] = await Promise.all([
+      // Booking figures come from the bookings stats endpoint; revenue and
+      // rating from the provider profile.
+      const [bookingStatsRes, profileStatsRes, recentBookingsRes] = await Promise.all([
+        providerBookingsApi.getStats(),
         providersApi.getDashboardStats(),
         providerBookingsApi.getAll(1, 5),
       ]);
-
-      const dashboardStats = dashboardRes.data.data?.stats || dashboardRes.data.data || {};
+      const bookingStats = bookingStatsRes.data.data?.stats ?? {};
+      const profileStats = profileStatsRes.data.data?.stats ?? profileStatsRes.data.data ?? {};
       setStats({
-        ...dashboardStats,
+        totalBookings: bookingStats.totalBookings ?? 0,
+        pendingBookings: bookingStats.pendingBookings ?? 0,
+        upcomingBookings: bookingStats.upcomingBookings ?? 0,
+        activeServices: bookingStats.activeServices ?? 0,
+        monthlyBookings: bookingStats.monthlyBookings ?? [],
+        collectedThisMonth: Number(bookingStats.collectedThisMonth ?? 0),
+        outstandingBalance: Number(bookingStats.outstandingBalance ?? 0),
+        totalRevenue: Number(profileStats.totalRevenue ?? 0),
+        avgRating: Number(profileStats.avgRating ?? 0),
+        reviewCount: Number(profileStats.reviewCount ?? 0),
         recentBookings: recentBookingsRes.data.data?.bookings || [],
       });
     } catch (error) {
@@ -45,26 +66,11 @@ export default function ProviderDashboard() {
     }
   };
 
-  const getStatusSeverity = (status: string) => {
-    switch (status) {
-      case 'confirmed':
-        return 'success';
-      case 'pending':
-        return 'warning';
-      case 'completed':
-        return 'info';
-      case 'cancelled':
-        return 'danger';
-      default:
-        return null;
-    }
-  };
-
   const chartData = {
     labels: stats?.monthlyBookings?.map((m) => m.month) || [],
     datasets: [
       {
-        label: 'Bookings',
+        label: 'Requests',
         data: stats?.monthlyBookings?.map((m) => m.count) || [],
         fill: true,
         borderColor: '#6366f1',
@@ -107,10 +113,12 @@ export default function ProviderDashboard() {
     );
   }
 
-  const totalRevenue = Number(stats?.totalRevenue ?? 0);
 
   return (
     <div>
+      <ActionInbox />
+      <ProfileCompleteness />
+
       {/* Stats Tiles */}
       <div className="grid mb-3">
         <div className="col-12 md:col-6 lg:col-3">
@@ -119,8 +127,8 @@ export default function ProviderDashboard() {
               <i className="pi pi-calendar" />
             </div>
             <div>
-              <p className="dashboard-stat-label">Total Bookings</p>
-              <p className="dashboard-stat-value">{stats?.totalBookings || 0}</p>
+              <p className="dashboard-stat-label">Upcoming Events</p>
+              <p className="dashboard-stat-value">{stats?.upcomingBookings || 0}</p>
             </div>
           </div>
         </div>
@@ -141,10 +149,16 @@ export default function ProviderDashboard() {
               <i className="pi pi-wallet" />
             </div>
             <div>
-              <p className="dashboard-stat-label">Revenue</p>
+              <p className="dashboard-stat-label">Collected this month</p>
               <p className="dashboard-stat-value">
-                {totalRevenue.toLocaleString()} <small style={{ fontSize: '0.9rem', fontWeight: 500, color: 'var(--text-color-secondary)' }}>TND</small>
+                {formatAmount(stats?.collectedThisMonth)}{' '}
+                <small style={{ fontSize: '0.9rem', fontWeight: 500, color: 'var(--text-color-secondary)' }}>TND</small>
               </p>
+              {(stats?.outstandingBalance ?? 0) > 0 && (
+                <p className="text-xs text-orange-600 m-0 mt-1">
+                  {formatTND(stats?.outstandingBalance)} still to collect
+                </p>
+              )}
             </div>
           </div>
         </div>
@@ -155,7 +169,7 @@ export default function ProviderDashboard() {
             </div>
             <div>
               <p className="dashboard-stat-label">Active Services</p>
-              <p className="dashboard-stat-value">{stats?.totalServices || 0}</p>
+              <p className="dashboard-stat-value">{stats?.activeServices || 0}</p>
             </div>
           </div>
         </div>
@@ -166,9 +180,9 @@ export default function ProviderDashboard() {
         <div className="col-12 lg:col-8">
           <div className="dashboard-panel">
             <div className="dashboard-panel-head">
-              <h2 className="dashboard-panel-title">Booking Trends</h2>
+              <h2 className="dashboard-panel-title">Booking requests · last 6 months</h2>
             </div>
-            {chartData.labels.length > 0 ? (
+            {stats?.monthlyBookings?.some((m) => m.count > 0) ? (
               <div style={{ height: '300px' }}>
                 <Chart type="line" data={chartData} options={chartOptions} />
               </div>
@@ -253,22 +267,20 @@ export default function ProviderDashboard() {
                 <Column
                   field="eventDate"
                   header="Event Date"
-                  body={(row) => new Date(row.eventDate).toLocaleDateString()}
+                  body={(row) => formatDate(row.eventDate)}
                 />
                 <Column
                   field="total"
                   header="Total"
                   body={(row) => (
-                    <span className="font-semibold">
-                      {Number(row.total ?? 0).toLocaleString()} TND
-                    </span>
+                    <span className="font-semibold">{formatTND(row.total)}</span>
                   )}
                 />
                 <Column
                   field="status"
                   header="Status"
                   body={(row) => (
-                    <Tag value={row.status} severity={getStatusSeverity(row.status) ?? undefined} />
+                    <Tag value={bookingStatusLabel(row.status)} severity={bookingStatusSeverity(row.status)} />
                   )}
                 />
                 <Column
@@ -279,7 +291,8 @@ export default function ProviderDashboard() {
                         className="p-button-rounded p-button-text"
                         tooltip="View details"
                         tooltipOptions={{ position: 'left' }}
-                      />
+        aria-label="View details"
+      />
                     </Link>
                   )}
                   style={{ width: '60px' }}

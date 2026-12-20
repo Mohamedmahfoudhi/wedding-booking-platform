@@ -8,9 +8,12 @@ import { Toast } from 'primereact/toast';
 import { Checkbox } from 'primereact/checkbox';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { login } from '../../store/slices/authSlice';
+import { useBrandTheme } from '../../hooks/useBrandTheme';
 import { UserRole } from '../../types';
+import { t } from '../../i18n';
 
 export default function LoginPage() {
+  useBrandTheme();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const location = useLocation();
@@ -22,7 +25,8 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
 
-  const from = (location.state as any)?.from?.pathname || '/';
+  const fromState = (location.state as { from?: { pathname?: string; search?: string }; reason?: string } | null);
+  const from = fromState?.from?.pathname ? `${fromState.from.pathname}${fromState.from.search ?? ''}` : '/';
 
   useEffect(() => {
     if (isAuthenticated && user) {
@@ -41,7 +45,7 @@ export default function LoginPage() {
     if (error) {
       toast.current?.show({
         severity: 'error',
-        summary: 'Login Failed',
+        summary: t('Login Failed'),
         detail: error,
         life: 5000,
       });
@@ -54,8 +58,8 @@ export default function LoginPage() {
     if (!email || !password) {
       toast.current?.show({
         severity: 'warn',
-        summary: 'Validation Error',
-        detail: 'Please fill in all fields',
+        summary: t('Validation Error'),
+        detail: t('Please fill in all fields'),
       });
       return;
     }
@@ -72,24 +76,24 @@ export default function LoginPage() {
           <Link to="/" className="no-underline">
             <div className="flex align-items-center justify-content-center gap-2 mb-3">
               <i className="pi pi-heart-fill text-primary text-3xl" />
-              <span className="text-2xl font-bold text-primary">WeddingBook</span>
+              <span className="text-2xl font-bold text-primary">{t('WeddingBook')}</span>
             </div>
           </Link>
-          <h2 className="text-2xl font-bold mb-2">Welcome Back</h2>
-          <p className="text-color-secondary">Sign in to your account</p>
+          <h2 className="text-2xl font-bold mb-2">{t('Welcome Back')}</h2>
+          <p className="text-color-secondary">{t('Sign in to your account')}</p>
         </div>
 
         <form onSubmit={handleSubmit}>
           <div className="field mb-4">
             <label htmlFor="email" className="block font-medium mb-2">
-              Email
+              {t('Email')}
             </label>
             <InputText
               id="email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="Enter your email"
+              placeholder={t('Enter your email')}
               className="w-full"
               autoComplete="email"
             />
@@ -97,13 +101,13 @@ export default function LoginPage() {
 
           <div className="field mb-4">
             <label htmlFor="password" className="block font-medium mb-2">
-              Password
+              {t('Password')}
             </label>
             <Password
               id="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter your password"
+              placeholder={t('Enter your password')}
               className="w-full"
               inputClassName="w-full"
               toggleMask
@@ -122,17 +126,17 @@ export default function LoginPage() {
                 onChange={(e) => setRememberMe(e.checked || false)}
               />
               <label htmlFor="rememberMe" className="ml-2 text-sm">
-                Remember me
+                {t('Remember me')}
               </label>
             </div>
             <Link to="/forgot-password" className="text-primary text-sm no-underline">
-              Forgot password?
+              {t('Forgot password?')}
             </Link>
           </div>
 
           <Button
             type="submit"
-            label="Sign In"
+            label={t('Sign In')}
             icon="pi pi-sign-in"
             className="w-full mb-4"
             loading={loading}
@@ -140,16 +144,16 @@ export default function LoginPage() {
         </form>
 
         <div className="text-center">
-          <span className="text-color-secondary">Don't have an account? </span>
-          <Link to="/register" className="text-primary font-medium no-underline">
-            Sign up
+          <span className="text-color-secondary">{t("Don't have an account?")} </span>
+          <Link to="/register" state={location.state} className="text-primary font-medium no-underline">
+            {t('Sign up')}
           </Link>
         </div>
 
         <div className="mt-4 text-center">
-          <span className="text-color-secondary text-sm">Want to join as a vendor? </span>
+          <span className="text-color-secondary text-sm">{t('Want to join as a vendor?')} </span>
           <Link to="/register?role=provider" className="text-primary font-medium no-underline text-sm">
-            Register as provider
+            {t('Register as provider')}
           </Link>
         </div>
       </Card>

@@ -4,6 +4,7 @@ import {
   BadRequestException,
   ConflictException,
 } from '@nestjs/common';
+import { MailService } from '../mail/mail.service';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -39,6 +40,7 @@ export class AuthService {
     private readonly providerProfileRepository: Repository<ProviderProfile>,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly mailService: MailService,
   ) {}
 
   async register(registerDto: RegisterDto): Promise<{ user: User; tokens: AuthTokens }> {
@@ -91,6 +93,21 @@ export class AuthService {
 
       await this.providerProfileRepository.save(providerProfile);
     }
+
+    this.mailService.send({
+      to: user.email,
+      subject: 'Confirm your email address',
+      name: user.firstName,
+      paragraphs: [
+        role === UserRole.PROVIDER
+          ? 'Welcome to WeddingBook! Your business account is ready. Please confirm your email address so couples can trust your profile.'
+          : 'Welcome to WeddingBook! Please confirm your email address to make sure you receive your booking updates.',
+      ],
+      action: {
+        label: 'Confirm my email',
+        path: `/verify-email?token=${encodeURIComponent(verificationToken)}`,
+      },
+    });
 
     // Generate tokens
     const tokens = await this.generateTokens(user);
@@ -172,6 +189,23 @@ export class AuthService {
     }
   }
 
+  async resendVerification(userId: string): Promise<void> {
+    const user = await this.userRepository.findOne({ where: { id: userId } });
+    if (!user || user.isVerified) return;
+    user.verificationToken = uuidv4();
+    await this.userRepository.save(user);
+    this.mailService.send({
+      to: user.email,
+      subject: 'Confirm your email address',
+      name: user.firstName,
+      paragraphs: ['Here is a new link to confirm your WeddingBook email address.'],
+      action: {
+        label: 'Confirm my email',
+        path: `/verify-email?token=${encodeURIComponent(user.verificationToken)}`,
+      },
+    });
+  }
+
   async verifyEmail(token: string): Promise<void> {
     const user = await this.userRepository.findOne({
       where: { verificationToken: token },
@@ -202,7 +236,19 @@ export class AuthService {
     user.resetPasswordExpires = resetExpires;
     await this.userRepository.save(user);
 
-    // TODO: Send email with reset link
+    this.mailService.send({
+      to: user.email,
+      subject: 'Reset your password',
+      name: user.firstName,
+      paragraphs: [
+        'We received a request to reset your WeddingBook password. The link below is valid for 1 hour.',
+        "If you didn't ask for this, you can ignore this email: your password stays the same.",
+      ],
+      action: {
+        label: 'Choose a new password',
+        path: `/reset-password?token=${encodeURIComponent(resetToken)}`,
+      },
+    });
   }
 
   async resetPassword(token: string, newPassword: string): Promise<void> {

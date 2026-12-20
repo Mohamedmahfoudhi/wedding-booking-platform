@@ -4,10 +4,12 @@ import { InputText } from 'primereact/inputtext';
 import { Button } from 'primereact/button';
 import { Skeleton } from 'primereact/skeleton';
 import { Toast } from 'primereact/toast';
-import { messagesApi } from '../../api/client';
+import { servicesApi, messagesApi } from '../../api/client';
 import { useAppSelector } from '../../store/hooks';
 import { useChatSocket } from '../../hooks/useChatSocket';
+import { formatDate } from '../../utils/format';
 import { Conversation, Message } from '../../types';
+import { t, tn } from '../../i18n';
 
 export default function ClientMessages() {
   const [searchParams] = useSearchParams();
@@ -41,12 +43,14 @@ export default function ClientMessages() {
     if (handledProviderParamRef.current === providerId) return;
     handledProviderParamRef.current = providerId;
 
+    const serviceId = searchParams.get('service') ?? undefined;
     const existing = conversations.find((c) => c.provider?.id === providerId);
     if (existing) {
       setSelectedConversation(existing);
     } else {
-      startNewConversation(providerId);
+      startNewConversation(providerId, serviceId);
     }
+    prefillFromService(serviceId, searchParams.get('date'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, conversations, loading]);
 
@@ -116,9 +120,28 @@ export default function ClientMessages() {
     }
   };
 
-  const startNewConversation = async (providerId: string) => {
+  /** Coming from a service page: start the message with what the couple is asking about. */
+  const prefillFromService = async (serviceId?: string, date?: string | null) => {
+    if (!serviceId) return;
     try {
-      const response = await messagesApi.startConversation(providerId);
+      const response = await servicesApi.getById(serviceId);
+      const name = response.data.data?.service?.name;
+      if (!name) return;
+      const prefill = date
+        ? t('Hello, I\'m interested in "{{name}}" on {{date}}. ', {
+            name,
+            date: formatDate(date, { day: 'numeric', month: 'long', year: 'numeric' }),
+          })
+        : t('Hello, I\'m interested in "{{name}}". ', { name });
+      setNewMessage((current) => current || prefill);
+    } catch {
+      // No prefill if the service can't be loaded.
+    }
+  };
+
+  const startNewConversation = async (providerId: string, serviceId?: string) => {
+    try {
+      const response = await messagesApi.startConversation(providerId, serviceId);
       const newConversation: Conversation | undefined =
         response.data.data?.conversation;
       if (!newConversation) return;
@@ -144,8 +167,8 @@ export default function ClientMessages() {
     } catch {
       toast.current?.show({
         severity: 'error',
-        summary: 'Error',
-        detail: 'Failed to send message',
+        summary: t('Error'),
+        detail: t('Failed to send message'),
       });
     } finally {
       setSendingMessage(false);
@@ -162,10 +185,10 @@ export default function ClientMessages() {
   const formatDay = (date: string) => {
     const d = new Date(date);
     const today = new Date();
-    if (d.toDateString() === today.toDateString()) return 'Today';
+    if (d.toDateString() === today.toDateString()) return t('Today');
     const yesterday = new Date(today);
     yesterday.setDate(yesterday.getDate() - 1);
-    if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
+    if (d.toDateString() === yesterday.toDateString()) return t('Yesterday');
     return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
   };
 
@@ -177,14 +200,14 @@ export default function ClientMessages() {
         p?.businessName ||
         `${p?.user?.firstName ?? ''} ${p?.user?.lastName ?? ''}`.trim();
       return {
-        name: name || 'Provider',
+        name: name || t('Provider'),
         initial: (p?.businessName?.charAt(0) || p?.user?.firstName?.charAt(0) || 'P').toUpperCase(),
       };
     }
     const c = conversation.client;
     const name = `${c?.firstName ?? ''} ${c?.lastName ?? ''}`.trim();
     return {
-      name: name || 'Client',
+      name: name || t('Client'),
       initial: (c?.firstName?.charAt(0) || 'C').toUpperCase(),
     };
   };
@@ -223,12 +246,12 @@ export default function ClientMessages() {
 
       <div className="dashboard-hero dashboard-hero--compact">
         <div className="container">
-          <p className="dashboard-hero-greeting">Account</p>
-          <h1 className="dashboard-hero-title">Messages</h1>
+          <p className="dashboard-hero-greeting">{t('Account')}</p>
+          <h1 className="dashboard-hero-title">{t('Messages')}</h1>
           <div className="dashboard-hero-row">
             <span className="dashboard-hero-chip">
               <i className="pi pi-comments" />
-              {conversations.length} conversation{conversations.length === 1 ? '' : 's'}
+              {tn('{{count}} conversation', '{{count}} conversations', conversations.length)}
             </span>
           </div>
         </div>
@@ -238,13 +261,13 @@ export default function ClientMessages() {
         <div className="messages-shell">
           <aside className="messages-list">
             <div className="messages-list-head">
-              <h3>Conversations</h3>
+              <h3>{t('Conversations')}</h3>
             </div>
             <div className="messages-list-body">
               {conversations.length === 0 ? (
                 <div className="messages-empty-list">
                   <i className="pi pi-comments" />
-                  <p>No conversations yet.</p>
+                  <p>{t('No conversations yet.')}</p>
                 </div>
               ) : (
                 conversations.map((conversation) => {
@@ -255,7 +278,16 @@ export default function ClientMessages() {
                       key={conversation.id}
                       className={`conversation-item ${isSelected ? 'conversation-item--active' : ''}`}
                       onClick={() => setSelectedConversation(conversation)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedConversation(conversation);
+                        }
+                      }}
                       role="button"
+                      tabIndex={0}
+                      aria-current={isSelected ? 'true' : undefined}
+                      aria-label={t('Conversation with {{name}}', { name: other.name })}
                     >
                       <div className="conversation-avatar">{other.initial}</div>
                       <div className="conversation-info">
@@ -268,7 +300,7 @@ export default function ClientMessages() {
                           )}
                         </div>
                         <p className="conversation-preview">
-                          {conversation.service?.name || 'General inquiry'}
+                          {conversation.service?.name || t('General inquiry')}
                         </p>
                       </div>
                     </div>
@@ -290,7 +322,7 @@ export default function ClientMessages() {
                       {getOtherParticipantDisplay(selectedConversation).name}
                     </p>
                     <p className="chat-head-sub">
-                      {selectedConversation.service?.name || 'General inquiry'}
+                      {selectedConversation.service?.name || t('General inquiry')}
                     </p>
                   </div>
                 </div>
@@ -301,7 +333,7 @@ export default function ClientMessages() {
                       <div className="chat-empty-icon">
                         <i className="pi pi-send" />
                       </div>
-                      <p style={{ margin: 0 }}>Start the conversation.</p>
+                      <p style={{ margin: 0 }}>{t('Start the conversation.')}</p>
                     </div>
                   ) : (
                     groupedMessages.map((group) => (
@@ -337,7 +369,7 @@ export default function ClientMessages() {
                   <InputText
                     value={newMessage}
                     onChange={(e) => setNewMessage(e.target.value)}
-                    placeholder="Type a message..."
+                    placeholder={t('Type a message...')}
                     onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
                   />
                   <Button
@@ -345,9 +377,10 @@ export default function ClientMessages() {
                     onClick={handleSendMessage}
                     loading={sendingMessage}
                     disabled={!newMessage.trim()}
-                    tooltip="Send"
+                    tooltip={t('Send')}
                     tooltipOptions={{ position: 'left' }}
-                  />
+        aria-label={t('Send')}
+      />
                 </div>
               </>
             ) : (
@@ -355,7 +388,7 @@ export default function ClientMessages() {
                 <div className="chat-empty-icon">
                   <i className="pi pi-comments" />
                 </div>
-                <p style={{ margin: 0 }}>Select a conversation to start messaging.</p>
+                <p style={{ margin: 0 }}>{t('Select a conversation to start messaging.')}</p>
               </div>
             )}
           </section>

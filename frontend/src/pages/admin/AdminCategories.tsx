@@ -190,11 +190,13 @@ export default function AdminCategories() {
     <div className="flex gap-2">
       <Button
         icon="pi pi-pencil"
+        aria-label="Edit"
         className="p-button-rounded p-button-text"
         onClick={() => handleEdit(rowData)}
       />
       <Button
         icon="pi pi-trash"
+        aria-label="Delete"
         className="p-button-rounded p-button-text p-button-danger"
         onClick={() => handleDelete(rowData)}
       />
@@ -275,8 +277,8 @@ export default function AdminCategories() {
       >
         <div className="flex flex-column gap-4">
           <div className="field">
-            <label className="block font-medium mb-2">Name *</label>
-            <InputText
+            <label htmlFor="name" className="block font-medium mb-2">Name *</label>
+            <InputText id="name"
               value={formData.name}
               onChange={(e) => handleChange('name', e.target.value)}
               className="w-full"
@@ -285,8 +287,8 @@ export default function AdminCategories() {
           </div>
 
           <div className="field">
-            <label className="block font-medium mb-2">Slug *</label>
-            <InputText
+            <label htmlFor="slug" className="block font-medium mb-2">Slug *</label>
+            <InputText id="slug"
               value={formData.slug}
               onChange={(e) => handleChange('slug', e.target.value)}
               className="w-full"
@@ -298,8 +300,8 @@ export default function AdminCategories() {
           </div>
 
           <div className="field">
-            <label className="block font-medium mb-2">Description</label>
-            <InputTextarea
+            <label htmlFor="description" className="block font-medium mb-2">Description</label>
+            <InputTextarea id="description"
               value={formData.description}
               onChange={(e) => handleChange('description', e.target.value)}
               className="w-full"
@@ -309,8 +311,8 @@ export default function AdminCategories() {
           </div>
 
           <div className="field">
-            <label className="block font-medium mb-2">Icon (PrimeIcons class)</label>
-            <InputText
+            <label htmlFor="icon-primeicons-class" className="block font-medium mb-2">Icon (PrimeIcons class)</label>
+            <InputText id="icon-primeicons-class"
               value={formData.icon}
               onChange={(e) => handleChange('icon', e.target.value)}
               className="w-full"
@@ -325,12 +327,12 @@ export default function AdminCategories() {
           </div>
 
           <div className="field">
-            <label className="block font-medium mb-2">Image</label>
+            <span className="block font-medium mb-2" id="category-image-label">Image</span>
             {formData.image && (
               <div className="mb-2">
                 <img
                   src={formData.image}
-                  alt="Category"
+                  alt="Category image preview"
                   className="border-round"
                   style={{ maxWidth: '200px', maxHeight: '100px', objectFit: 'cover' }}
                 />

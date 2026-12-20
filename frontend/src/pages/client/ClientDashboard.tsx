@@ -7,7 +7,10 @@ import { Tag } from 'primereact/tag';
 import { Skeleton } from 'primereact/skeleton';
 import { useAppSelector } from '../../store/hooks';
 import { bookingsApi, favoritesApi, notificationsApi } from '../../api/client';
+import { formatDate, formatTND } from '../../utils/format';
+import { bookingStatusLabel, bookingStatusSeverity } from '../../utils/bookingStatus';
 import { Booking, Service, Notification } from '../../types';
+import { t } from '../../i18n';
 
 export default function ClientDashboard() {
   const { user } = useAppSelector((state) => state.auth);
@@ -15,6 +18,7 @@ export default function ClientDashboard() {
   const [favorites, setFavorites] = useState<Service[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
+  const [counts, setCounts] = useState({ upcoming: 0, pending: 0, completed: 0, favorites: 0 });
 
   useEffect(() => {
     loadDashboardData();
@@ -22,11 +26,19 @@ export default function ClientDashboard() {
 
   const loadDashboardData = async () => {
     try {
-      const [bookingsRes, favoritesRes, notificationsRes] = await Promise.all([
+      const [bookingsRes, statsRes, favoritesRes, notificationsRes] = await Promise.all([
         bookingsApi.getMyBookings(1, 5),
+        bookingsApi.getMyStats(),
         favoritesApi.getAll(1, 4),
         notificationsApi.getAll(1, 5),
       ]);
+      const stats = statsRes.data.data?.stats ?? {};
+      setCounts({
+        upcoming: stats.upcomingBookings ?? 0,
+        pending: stats.pendingBookings ?? 0,
+        completed: stats.completedBookings ?? 0,
+        favorites: favoritesRes.data.data?.meta?.total ?? 0,
+      });
 
       setRecentBookings(bookingsRes.data.data?.bookings || []);
       setFavorites(favoritesRes.data.data?.favorites || favoritesRes.data.data?.services || []);
@@ -38,27 +50,12 @@ export default function ClientDashboard() {
     }
   };
 
-  const getStatusSeverity = (status: string) => {
-    switch (status) {
-      case 'confirmed':
-        return 'success';
-      case 'pending':
-        return 'warning';
-      case 'completed':
-        return 'info';
-      case 'cancelled':
-        return 'danger';
-      default:
-        return null;
-    }
-  };
-
   const statusTemplate = (rowData: Booking) => (
-    <Tag value={rowData.status} severity={getStatusSeverity(rowData.status)} />
+    <Tag value={bookingStatusLabel(rowData.status)} severity={bookingStatusSeverity(rowData.status)} />
   );
 
   const dateTemplate = (rowData: Booking) => (
-    <span>{new Date(rowData.eventDate).toLocaleDateString()}</span>
+    <span>{formatDate(rowData.eventDate)}</span>
   );
 
   const serviceTemplate = (rowData: Booking) => (
@@ -68,7 +65,7 @@ export default function ClientDashboard() {
   );
 
   const totalTemplate = (rowData: Booking) => (
-    <span className="font-semibold">{Number(rowData.total ?? 0).toLocaleString()} TND</span>
+    <span className="font-semibold">{formatTND(rowData.total)}</span>
   );
 
   if (loading) {
@@ -111,18 +108,16 @@ export default function ClientDashboard() {
     );
   }
 
-  const upcoming = recentBookings.filter((b) => b.status === 'confirmed').length;
-  const pending = recentBookings.filter((b) => b.status === 'pending').length;
-  const completed = recentBookings.filter((b) => b.status === 'completed').length;
+  const { upcoming, pending, completed } = counts;
 
   return (
     <div className="surface-ground min-h-screen">
       <div className="dashboard-hero">
         <div className="container">
-          <p className="dashboard-hero-greeting">Welcome back</p>
+          <p className="dashboard-hero-greeting">{t('Welcome back')}</p>
           <h1 className="dashboard-hero-title">{user?.firstName || 'there'} 👋</h1>
           <p className="dashboard-hero-subtitle">
-            Here's a quick look at your bookings, favorites, and recent activity.
+            {t("Here's a quick look at your bookings, favorites, and recent activity.")}
           </p>
         </div>
       </div>
@@ -136,7 +131,7 @@ export default function ClientDashboard() {
                 <i className="pi pi-calendar" />
               </div>
               <div>
-                <p className="dashboard-stat-label">Upcoming</p>
+                <p className="dashboard-stat-label">{t('Upcoming')}</p>
                 <p className="dashboard-stat-value">{upcoming}</p>
               </div>
             </div>
@@ -147,7 +142,7 @@ export default function ClientDashboard() {
                 <i className="pi pi-clock" />
               </div>
               <div>
-                <p className="dashboard-stat-label">Pending</p>
+                <p className="dashboard-stat-label">{t('Pending')}</p>
                 <p className="dashboard-stat-value">{pending}</p>
               </div>
             </div>
@@ -158,8 +153,8 @@ export default function ClientDashboard() {
                 <i className="pi pi-heart" />
               </div>
               <div>
-                <p className="dashboard-stat-label">Favorites</p>
-                <p className="dashboard-stat-value">{favorites.length}</p>
+                <p className="dashboard-stat-label">{t('Favorites')}</p>
+                <p className="dashboard-stat-value">{counts.favorites}</p>
               </div>
             </div>
           </div>
@@ -169,7 +164,7 @@ export default function ClientDashboard() {
                 <i className="pi pi-check-circle" />
               </div>
               <div>
-                <p className="dashboard-stat-label">Completed</p>
+                <p className="dashboard-stat-label">{t('Completed')}</p>
                 <p className="dashboard-stat-value">{completed}</p>
               </div>
             </div>
@@ -181,27 +176,27 @@ export default function ClientDashboard() {
           <div className="col-12 lg:col-8">
             <div className="dashboard-panel">
               <div className="dashboard-panel-head">
-                <h2 className="dashboard-panel-title">Recent Bookings</h2>
+                <h2 className="dashboard-panel-title">{t('Recent Bookings')}</h2>
                 <Link to="/account/bookings">
-                  <Button label="View all" icon="pi pi-arrow-right" iconPos="right" className="p-button-text p-button-sm" />
+                  <Button label={t('View all')} icon="pi pi-arrow-right" iconPos="right" className="p-button-text p-button-sm" />
                 </Link>
               </div>
 
               {recentBookings.length > 0 ? (
                 <DataTable value={recentBookings} responsiveLayout="scroll">
-                  <Column field="service.name" header="Service" body={serviceTemplate} />
-                  <Column field="eventDate" header="Date" body={dateTemplate} />
-                  <Column field="status" header="Status" body={statusTemplate} />
-                  <Column field="total" header="Total" body={totalTemplate} />
+                  <Column field="service.name" header={t('Service')} body={serviceTemplate} />
+                  <Column field="eventDate" header={t('Date')} body={dateTemplate} />
+                  <Column field="status" header={t('Status')} body={statusTemplate} />
+                  <Column field="total" header={t('Total')} body={totalTemplate} />
                 </DataTable>
               ) : (
                 <div className="dashboard-empty">
                   <div className="dashboard-empty-icon">
                     <i className="pi pi-calendar" />
                   </div>
-                  <p>No bookings yet. Browse the catalog to get started.</p>
+                  <p>{t('No bookings yet. Browse the catalog to get started.')}</p>
                   <Link to="/search">
-                    <Button label="Browse services" icon="pi pi-search" />
+                    <Button label={t('Browse services')} icon="pi pi-search" />
                   </Link>
                 </div>
               )}
@@ -212,7 +207,7 @@ export default function ClientDashboard() {
           <div className="col-12 lg:col-4">
             <div className="dashboard-panel">
               <div className="dashboard-panel-head">
-                <h2 className="dashboard-panel-title">Notifications</h2>
+                <h2 className="dashboard-panel-title">{t('Notifications')}</h2>
               </div>
 
               {notifications.length > 0 ? (
@@ -229,7 +224,7 @@ export default function ClientDashboard() {
                         <p className="dashboard-notification-title">{notification.title}</p>
                         <p className="dashboard-notification-message">{notification.message}</p>
                         <p className="dashboard-notification-date">
-                          {new Date(notification.createdAt).toLocaleDateString()}
+                          {formatDate(notification.createdAt)}
                         </p>
                       </div>
                     </div>
@@ -240,7 +235,7 @@ export default function ClientDashboard() {
                   <div className="dashboard-empty-icon">
                     <i className="pi pi-bell" />
                   </div>
-                  <p>You're all caught up.</p>
+                  <p>{t("You're all caught up.")}</p>
                 </div>
               )}
             </div>
@@ -251,9 +246,9 @@ export default function ClientDashboard() {
         {favorites.length > 0 && (
           <div className="dashboard-panel mt-4">
             <div className="dashboard-panel-head">
-              <h2 className="dashboard-panel-title">My Favorites</h2>
+              <h2 className="dashboard-panel-title">{t('My Favorites')}</h2>
               <Link to="/account/favorites">
-                <Button label="View all" icon="pi pi-arrow-right" iconPos="right" className="p-button-text p-button-sm" />
+                <Button label={t('View all')} icon="pi pi-arrow-right" iconPos="right" className="p-button-text p-button-sm" />
               </Link>
             </div>
 
@@ -278,7 +273,7 @@ export default function ClientDashboard() {
                     <div className="dashboard-favorite-body">
                       <h4 className="dashboard-favorite-name">{service.name}</h4>
                       <p className="dashboard-favorite-price">
-                        {Number(service.basePrice ?? 0).toLocaleString()} TND
+                        {formatTND(service.basePrice)}
                       </p>
                     </div>
                   </Link>

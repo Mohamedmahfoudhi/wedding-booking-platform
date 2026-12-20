@@ -9,12 +9,14 @@ import { ProviderPayout } from '../../database/entities/provider-payout.entity';
 import { Booking } from '../../database/entities/booking.entity';
 import { ProviderProfile } from '../../database/entities/provider-profile.entity';
 import { ProvidersModule } from '../providers/providers.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [
     ConfigModule,
     TypeOrmModule.forFeature([Payment, ProviderPayout, Booking, ProviderProfile]),
     ProvidersModule,
+    NotificationsModule,
   ],
   controllers: [PaymentsController, ProviderStripeController],
   providers: [PaymentsService, StripeService],

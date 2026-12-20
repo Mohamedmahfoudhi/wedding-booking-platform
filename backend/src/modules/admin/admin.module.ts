@@ -9,6 +9,11 @@ import { Booking } from '../../database/entities/booking.entity';
 import { Payment } from '../../database/entities/payment.entity';
 import { Review } from '../../database/entities/review.entity';
 import { Category } from '../../database/entities/category.entity';
+import { VendorInvoice } from '../../database/entities/vendor-invoice.entity';
+import { AdminAuditLog } from '../../database/entities/admin-audit-log.entity';
+import { NotificationsModule } from '../notifications/notifications.module';
+import { ReviewsModule } from '../reviews/reviews.module';
+import { BookingsModule } from '../bookings/bookings.module';
 
 @Module({
   imports: [
@@ -20,7 +25,12 @@ import { Category } from '../../database/entities/category.entity';
       Payment,
       Review,
       Category,
+      VendorInvoice,
+      AdminAuditLog,
     ]),
+    NotificationsModule,
+    ReviewsModule,
+    BookingsModule,
   ],
   controllers: [AdminController],
   providers: [AdminService],

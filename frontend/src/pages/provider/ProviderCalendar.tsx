@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Button } from 'primereact/button';
 import { Calendar } from 'primereact/calendar';
 import { Dialog } from 'primereact/dialog';
@@ -7,7 +7,8 @@ import { Toast } from 'primereact/toast';
 import { Skeleton } from 'primereact/skeleton';
 import { ConfirmDialog } from 'primereact/confirmdialog';
 import { InputTextarea } from 'primereact/inputtextarea';
-import { availabilityApi, providerServicesApi, providerBookingsApi } from '../../api/client';
+import { availabilityApi, providerServicesApi } from '../../api/client';
+import WorkingHoursDialog from '../../components/provider/WorkingHoursDialog';
 import { Service, Booking } from '../../types';
 
 const bookingClientName = (b: Booking): string => {
@@ -41,6 +42,12 @@ export default function ProviderCalendar() {
   const [selectedMonth, setSelectedMonth] = useState(new Date());
   const [unblockTarget, setUnblockTarget] = useState<BlockedDate | null>(null);
   const [unblocking, setUnblocking] = useState(false);
+  const [hoursVisible, setHoursVisible] = useState(false);
+  const notify = useCallback(
+    (severity: 'success' | 'error', summary: string, detail?: string) =>
+      toast.current?.show({ severity, summary, detail }),
+    [],
+  );
 
   useEffect(() => {
     loadServices();
@@ -52,7 +59,7 @@ export default function ProviderCalendar() {
 
   const loadServices = async () => {
     try {
-      const response = await providerServicesApi.getAll();
+      const response = await providerServicesApi.getAll(1, 100);
       setServices(response.data.data?.services || []);
     } catch (error) {
       console.error('Failed to load services', error);
@@ -67,38 +74,21 @@ export default function ProviderCalendar() {
       const startIso = startDate.toISOString();
       const endIso = endDate.toISOString();
 
-      const targetServiceIds = services.map((s) => s.id);
-
-      const serviceNameById = new Map(services.map((s) => [s.id, s.name]));
-
-      const [blockedResponses, bookingsRes] = await Promise.all([
-        Promise.all(
-          targetServiceIds.map((sid) =>
-            availabilityApi
-              .getBlockedDates(sid, startIso, endIso)
-              .then((res) => ({ sid, res }))
-              .catch(() => ({ sid, res: null as any })),
-          ),
-        ),
-        providerBookingsApi.getCalendar(startIso, endIso),
-      ]);
-
-      const allBlocked: BlockedDate[] = [];
-      blockedResponses.forEach(({ sid, res }) => {
-        const list =
-          res?.data?.data?.blockedDates || res?.data?.blockedDates || [];
-        list.forEach((d: any) => {
-          allBlocked.push({
+      // One request for the whole month: bookings and blocked dates of all services.
+      const response = await availabilityApi.getProviderCalendar(startIso, endIso);
+      const data = response.data.data || {};
+      setBlockedDates(
+        (data.blockedDates || []).map(
+          (d: { id: string; date: string; serviceId: string; service?: { name?: string }; reason?: string }) => ({
             id: d.id,
             date: new Date(d.date),
-            serviceId: d.serviceId ?? sid,
-            serviceName: d.service?.name ?? serviceNameById.get(sid),
+            serviceId: d.serviceId,
+            serviceName: d.service?.name,
             reason: d.reason,
-          });
-        });
-      });
-      setBlockedDates(allBlocked);
-      setBookings(bookingsRes.data.data?.events || bookingsRes.data.data?.bookings || []);
+          }),
+        ),
+      );
+      setBookings(data.bookings || []);
     } catch (error) {
       console.error('Failed to load calendar data', error);
     } finally {
@@ -269,7 +259,9 @@ export default function ProviderCalendar() {
   const dateTemplate = (date: { day: number; month: number; year: number; selectable: boolean }) => {
     const d = new Date(date.year, date.month, date.day);
     const { blocks, bookings: dayBookings } = getDateInfo(d, true);
-    const hasBookings = dayBookings.length > 0;
+    const confirmedCount = dayBookings.filter((b) => b.status !== 'pending').length;
+    const pendingCount = dayBookings.length - confirmedCount;
+    const hasBookings = confirmedCount > 0;
     const hasBlocks = blocks.length > 0;
 
     const modifierClass = hasBlocks
@@ -281,12 +273,18 @@ export default function ProviderCalendar() {
     return (
       <div className={`calendar-cell ${modifierClass}`}>
         <span className="calendar-cell-day">{date.day}</span>
-        {(hasBookings || hasBlocks) && (
+        {(hasBookings || pendingCount > 0 || hasBlocks) && (
           <div className="calendar-cell-dots">
             {hasBookings && (
               <span
                 className="calendar-cell-dot calendar-cell-dot--booking"
-                title={`${dayBookings.length} booking${dayBookings.length > 1 ? 's' : ''}`}
+                title={`${confirmedCount} confirmed booking${confirmedCount > 1 ? 's' : ''}`}
+              />
+            )}
+            {pendingCount > 0 && (
+              <span
+                className="calendar-cell-dot calendar-cell-dot--pending"
+                title={`${pendingCount} pending request${pendingCount > 1 ? 's' : ''}`}
               />
             )}
             {hasBlocks && (
@@ -346,6 +344,12 @@ export default function ProviderCalendar() {
     <div className="calendar-page">
       <Toast ref={toast} />
       <ConfirmDialog />
+      <WorkingHoursDialog
+        visible={hoursVisible}
+        onHide={() => setHoursVisible(false)}
+        onSaved={() => loadCalendarData()}
+        notify={notify}
+      />
 
       <div className="calendar-header">
         <div>
@@ -361,6 +365,12 @@ export default function ProviderCalendar() {
             options={services.map((s) => ({ label: s.name, value: s.id }))}
             placeholder="Filter by service"
             className="calendar-service-filter"
+          />
+          <Button
+            label="Working hours"
+            icon="pi pi-clock"
+            className="p-button-outlined"
+            onClick={() => setHoursVisible(true)}
           />
           <Button
             label="Block Dates"
@@ -433,7 +443,11 @@ export default function ProviderCalendar() {
             <div className="calendar-legend">
               <div className="calendar-legend-item">
                 <span className="calendar-cell-dot calendar-cell-dot--booking" />
-                <span>Booking</span>
+                <span>Confirmed</span>
+              </div>
+              <div className="calendar-legend-item">
+                <span className="calendar-cell-dot calendar-cell-dot--pending" />
+                <span>Pending request</span>
               </div>
               <div className="calendar-legend-item">
                 <span className="calendar-cell-dot calendar-cell-dot--blocked" />
@@ -490,7 +504,8 @@ export default function ProviderCalendar() {
                             tooltip="Unblock"
                             tooltipOptions={{ position: 'top' }}
                             onClick={() => handleUnblockDate(block)}
-                          />
+        aria-label="Unblock"
+      />
                         </div>
                       ))}
                     </div>
@@ -677,7 +692,7 @@ export default function ProviderCalendar() {
               <div className="block-dialog-body">
                 <div>
                   <div className="block-dialog-field-head">
-                    <label className="services-form-label m-0">Date range</label>
+                    <span id="block-range-label" className="services-form-label m-0">Date range</span>
                     {dayCount > 0 && (
                       <span className="block-dialog-daycount">
                         {dayCount} day{dayCount > 1 ? 's' : ''}
@@ -685,7 +700,7 @@ export default function ProviderCalendar() {
                     )}
                   </div>
                   {startDate && (
-                    <div className="block-dialog-range">
+                    <div className="block-dialog-range" role="group" aria-labelledby="block-range-label">
                       <div className="block-dialog-range-item">
                         <span>From</span>
                         <strong>{fmt(startDate)}</strong>
@@ -734,8 +749,8 @@ export default function ProviderCalendar() {
                 )}
 
                 <div>
-                  <label className="services-form-label">Apply to</label>
-                  <div className="block-dialog-scope">
+                  <span id="block-scope-label" className="services-form-label">Apply to</span>
+                  <div className="block-dialog-scope" role="radiogroup" aria-labelledby="block-scope-label">
                     <button
                       type="button"
                       role="radio"
@@ -781,10 +796,10 @@ export default function ProviderCalendar() {
                 </div>
 
                 <div>
-                  <label className="services-form-label">
+                  <label htmlFor="reason-optional" className="services-form-label">
                     Reason <span className="block-dialog-optional">Optional</span>
                   </label>
-                  <InputTextarea
+                  <InputTextarea id="reason-optional"
                     value={blockReason}
                     onChange={(e) => setBlockReason(e.target.value)}
                     placeholder="e.g., Holiday, personal time off, equipment maintenance..."

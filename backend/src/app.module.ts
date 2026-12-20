@@ -15,9 +15,16 @@ import { MessagesModule } from './modules/messages/messages.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { UploadModule } from './modules/upload/upload.module';
 import { AdminModule } from './modules/admin/admin.module';
+import { BillingModule } from './modules/billing/billing.module';
+import { MailModule } from './modules/mail/mail.module';
+import { AuditModule } from './modules/audit/audit.module';
+import { ScheduleModule } from '@nestjs/schedule';
 
 @Module({
   imports: [
+    // Scheduled jobs (billing maintenance, reminders)
+    ScheduleModule.forRoot(),
+
     // Configuration
     ConfigModule.forRoot({
       isGlobal: true,
@@ -59,6 +66,9 @@ import { AdminModule } from './modules/admin/admin.module';
     NotificationsModule,
     UploadModule,
     AdminModule,
+    BillingModule,
+    MailModule,
+    AuditModule,
   ],
 })
 export class AppModule {}

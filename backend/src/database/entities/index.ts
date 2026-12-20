@@ -15,3 +15,7 @@ export * from './conversation.entity';
 export * from './message.entity';
 export * from './notification.entity';
 export * from './refresh-token.entity';
+export * from './subscription-plan.entity';
+export * from './vendor-invoice.entity';
+export * from './platform-setting.entity';
+export * from './admin-audit-log.entity';

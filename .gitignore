@@ -1,0 +1,14 @@
+# Dependencies (installed with npm install)
+node_modules/
+
+# Build output (rebuilt by nest build / vite build)
+dist/
+*.tsbuildinfo
+
+# Environment files hold secrets: never commit them. Keep the examples.
+.env
+.env.*
+!.env.example
+
+# OS and editor clutter
+.DS_Store

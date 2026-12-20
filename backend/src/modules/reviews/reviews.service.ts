@@ -10,6 +10,9 @@ import { Review } from '../../database/entities/review.entity';
 import { Booking, BookingStatus } from '../../database/entities/booking.entity';
 import { Service } from '../../database/entities/service.entity';
 import { CreateReviewDto } from './dto/create-review.dto';
+import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationType } from '../../database/entities/notification.entity';
+import { recalculateRatings } from './rating-aggregates';
 
 @Injectable()
 export class ReviewsService {
@@ -20,6 +23,7 @@ export class ReviewsService {
     private readonly bookingRepository: Repository<Booking>,
     @InjectRepository(Service)
     private readonly serviceRepository: Repository<Service>,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async create(
@@ -30,7 +34,7 @@ export class ReviewsService {
     // Check if booking exists and belongs to client
     const booking = await this.bookingRepository.findOne({
       where: { id: bookingId, clientId },
-      relations: ['service'],
+      relations: ['service', 'provider'],
     });
 
     if (!booking) {
@@ -61,8 +65,18 @@ export class ReviewsService {
 
     await this.reviewRepository.save(review);
 
-    // Update service rating
+    // Update service and provider ratings
     await this.updateServiceRating(booking.serviceId);
+
+    if (booking.provider?.userId) {
+      await this.notificationsService.create(
+        booking.provider.userId,
+        NotificationType.NEW_REVIEW,
+        'New Review',
+        `You received a ${createDto.rating}-star review for ${booking.service.name}`,
+        { reviewId: review.id, serviceId: booking.serviceId },
+      );
+    }
 
     return review;
   }
@@ -177,21 +191,20 @@ export class ReviewsService {
 
     review.providerResponse = response;
     review.responseDate = new Date();
-    return this.reviewRepository.save(review);
+    const saved = await this.reviewRepository.save(review);
+
+    await this.notificationsService.create(
+      review.clientId,
+      NotificationType.REVIEW_RESPONSE,
+      'Provider Responded',
+      `${review.service.provider?.businessName ?? 'The provider'} responded to your review of ${review.service.name}`,
+      { reviewId: review.id, serviceId: review.serviceId },
+    );
+
+    return saved;
   }
 
   private async updateServiceRating(serviceId: string): Promise<void> {
-    const result = await this.reviewRepository
-      .createQueryBuilder('review')
-      .select('AVG(review.rating)', 'avgRating')
-      .addSelect('COUNT(review.id)', 'reviewCount')
-      .where('review.serviceId = :serviceId', { serviceId })
-      .andWhere('review.isVisible = :isVisible', { isVisible: true })
-      .getRawOne();
-
-    await this.serviceRepository.update(serviceId, {
-      avgRating: result.avgRating || 0,
-      reviewCount: parseInt(result.reviewCount) || 0,
-    });
+    await recalculateRatings(this.reviewRepository.manager, serviceId);
   }
 }

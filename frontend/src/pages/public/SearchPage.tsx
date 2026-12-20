@@ -1,33 +1,34 @@
 import { useState, useEffect } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { InputText } from 'primereact/inputtext';
 import { Dropdown } from 'primereact/dropdown';
 import { InputNumber } from 'primereact/inputnumber';
 import { Button } from 'primereact/button';
-import { Rating } from 'primereact/rating';
 import { Paginator, PaginatorPageChangeEvent } from 'primereact/paginator';
 import { Skeleton } from 'primereact/skeleton';
 import { Sidebar } from 'primereact/sidebar';
 import { servicesApi, categoriesApi } from '../../api/client';
+import ServiceCard from '../../components/common/ServiceCard';
 import { Service, Category } from '../../types';
+import { t, tn } from '../../i18n';
 
 const locations = [
-  { label: 'Tunis', value: 'tunis' },
-  { label: 'Sousse', value: 'sousse' },
-  { label: 'Sfax', value: 'sfax' },
-  { label: 'Monastir', value: 'monastir' },
-  { label: 'Bizerte', value: 'bizerte' },
-  { label: 'Nabeul', value: 'nabeul' },
-  { label: 'Hammamet', value: 'hammamet' },
-  { label: 'Djerba', value: 'djerba' },
+  { label: t('Tunis'), value: 'tunis' },
+  { label: t('Sousse'), value: 'sousse' },
+  { label: t('Sfax'), value: 'sfax' },
+  { label: t('Monastir'), value: 'monastir' },
+  { label: t('Bizerte'), value: 'bizerte' },
+  { label: t('Nabeul'), value: 'nabeul' },
+  { label: t('Hammamet'), value: 'hammamet' },
+  { label: t('Djerba'), value: 'djerba' },
 ];
 
 const sortOptions = [
-  { label: 'Newest', value: 'newest' },
-  { label: 'Price: Low to High', value: 'price_asc' },
-  { label: 'Price: High to Low', value: 'price_desc' },
-  { label: 'Highest Rated', value: 'rating' },
-  { label: 'Most Reviews', value: 'reviews' },
+  { label: t('Newest'), value: 'newest' },
+  { label: t('Price: Low to High'), value: 'price_asc' },
+  { label: t('Price: High to Low'), value: 'price_desc' },
+  { label: t('Highest Rated'), value: 'rating' },
+  { label: t('Most Reviews'), value: 'reviews' },
 ];
 
 export default function SearchPage() {
@@ -37,7 +38,6 @@ export default function SearchPage() {
   const [loading, setLoading] = useState(true);
   const [totalRecords, setTotalRecords] = useState(0);
   const [filterSidebarVisible, setFilterSidebarVisible] = useState(false);
-
   const [query, setQuery] = useState(searchParams.get('q') || '');
   const [selectedCategory, setSelectedCategory] = useState(searchParams.get('category') || '');
   const [selectedLocation, setSelectedLocation] = useState(searchParams.get('location') || '');
@@ -72,17 +72,20 @@ export default function SearchPage() {
     return sortMap[sort];
   };
 
-  const loadServices = async (overrides?: { sortBy?: string; page?: number }) => {
+  const loadServices = async (overrides?: { sortBy?: string; page?: number; clear?: boolean }) => {
     setLoading(true);
     try {
       const currentSort = overrides?.sortBy || sortBy;
+      // `clear` ignores the current filter state, which hasn't re-rendered yet.
+      const clear = overrides?.clear === true;
       const response = await servicesApi.search({
         page: overrides?.page || page,
         limit: rows,
-        category: selectedCategory || undefined,
-        city: selectedLocation || undefined,
-        priceMin: priceRange[0] > 0 ? priceRange[0] : undefined,
-        priceMax: priceRange[1] < 50000 ? priceRange[1] : undefined,
+        q: clear ? undefined : query.trim() || undefined,
+        category: clear ? undefined : selectedCategory || undefined,
+        city: clear ? undefined : selectedLocation || undefined,
+        priceMin: !clear && priceRange[0] > 0 ? priceRange[0] : undefined,
+        priceMax: !clear && priceRange[1] < 50000 ? priceRange[1] : undefined,
         sortBy: mapSortValue(currentSort),
         sortOrder: currentSort === 'price_asc' ? 'asc' : 'desc',
       });
@@ -126,18 +129,19 @@ export default function SearchPage() {
     setSortBy('newest');
     setPage(1);
     setSearchParams({});
-    loadServices({ page: 1, sortBy: 'newest' });
+    loadServices({ page: 1, sortBy: 'newest', clear: true });
   };
 
   const FilterContent = () => (
     <>
       <div className="provider-sidebar-section">
-        <p className="provider-sidebar-title">Category</p>
+        <p className="provider-sidebar-title">{t('Category')}</p>
         <Dropdown
+          placeholder={t('All Categories')}
           value={selectedCategory}
           onChange={(e) => setSelectedCategory(e.value)}
           options={[
-            { label: 'All Categories', value: '' },
+            { label: t('All Categories'), value: '' },
             ...categories.map((c) => ({ label: c.name, value: c.slug })),
           ]}
           className="w-full"
@@ -145,17 +149,18 @@ export default function SearchPage() {
       </div>
 
       <div className="provider-sidebar-section">
-        <p className="provider-sidebar-title">Location</p>
+        <p className="provider-sidebar-title">{t('Location')}</p>
         <Dropdown
+          placeholder={t('All Locations')}
           value={selectedLocation}
           onChange={(e) => setSelectedLocation(e.value)}
-          options={[{ label: 'All Locations', value: '' }, ...locations]}
+          options={[{ label: t('All Locations'), value: '' }, ...locations]}
           className="w-full"
         />
       </div>
 
       <div className="provider-sidebar-section">
-        <p className="provider-sidebar-title">Price Range (TND)</p>
+        <p className="provider-sidebar-title">{t('Price Range (TND)')}</p>
         <div className="flex align-items-center gap-2">
           <InputNumber
             value={priceRange[0]}
@@ -166,7 +171,7 @@ export default function SearchPage() {
             mode="decimal"
             min={0}
             max={priceRange[1] - 100}
-            placeholder="Min"
+            placeholder={t('Min')}
             className="w-full"
             inputClassName="w-full text-center"
           />
@@ -180,7 +185,7 @@ export default function SearchPage() {
             mode="decimal"
             min={priceRange[0] + 100}
             max={50000}
-            placeholder="Max"
+            placeholder={t('Max')}
             className="w-full"
             inputClassName="w-full text-center"
           />
@@ -189,7 +194,7 @@ export default function SearchPage() {
 
       <div className="provider-sidebar-section">
         <Button
-          label="Apply filters"
+          label={t('Apply filters')}
           icon="pi pi-check"
           onClick={() => {
             handleSearch();
@@ -198,7 +203,7 @@ export default function SearchPage() {
           className="w-full mb-2"
         />
         <Button
-          label="Clear all"
+          label={t('Clear all')}
           icon="pi pi-times"
           onClick={clearFilters}
           className="p-button-outlined w-full"
@@ -206,15 +211,14 @@ export default function SearchPage() {
       </div>
     </>
   );
-
   return (
     <div className="surface-ground min-h-screen">
       <div className="dashboard-hero dashboard-hero--compact">
         <div className="container">
-          <p className="dashboard-hero-greeting">Discover</p>
-          <h1 className="dashboard-hero-title">Find your perfect service</h1>
+          <p className="dashboard-hero-greeting">{t('Discover')}</p>
+          <h1 className="dashboard-hero-title">{t('Find your perfect service')}</h1>
           <p className="dashboard-hero-subtitle">
-            Browse venues, photographers, caterers and more across Tunisia.
+            {t('Browse venues, photographers, caterers and more across Tunisia.')}
           </p>
         </div>
       </div>
@@ -226,14 +230,14 @@ export default function SearchPage() {
             <InputText
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search venues, photographers, caterers..."
+              placeholder={t('Search venues, photographers, caterers...')}
               className="w-full"
               onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
             />
           </span>
-          <Button label="Search" icon="pi pi-search" onClick={handleSearch} />
+          <Button label={t('Search')} icon="pi pi-search" onClick={handleSearch} />
           <Button
-            label="Filters"
+            label={t('Filters')}
             icon="pi pi-filter"
             className="p-button-outlined md:hidden"
             onClick={() => setFilterSidebarVisible(true)}
@@ -253,7 +257,7 @@ export default function SearchPage() {
             visible={filterSidebarVisible}
             onHide={() => setFilterSidebarVisible(false)}
             className="w-full md:w-20rem"
-            header={<span className="font-semibold text-lg">Filters</span>}
+            header={<span className="font-semibold text-lg">{t('Filters')}</span>}
           >
             <FilterContent />
           </Sidebar>
@@ -262,7 +266,7 @@ export default function SearchPage() {
           <div className="col-12 md:col-8 lg:col-9">
             <div className="search-sort-row">
               <p className="search-sort-count">
-                <strong>{totalRecords}</strong> service{totalRecords === 1 ? '' : 's'} found
+                {tn('{{count}} service found', '{{count}} services found', totalRecords)}
               </p>
               <Dropdown
                 value={sortBy}
@@ -280,8 +284,7 @@ export default function SearchPage() {
                   <div key={i} className="col-12 md:col-6 lg:col-4">
                     <Skeleton height="280px" style={{ borderRadius: 12 }} />
                   </div>
-                ))
-              ) : services.length === 0 ? (
+                )) ) : services.length === 0 ? (
                 <div className="col-12">
                   <div className="dashboard-panel">
                     <div className="dashboard-empty" style={{ padding: '3rem 1rem' }}>
@@ -289,11 +292,11 @@ export default function SearchPage() {
                         <i className="pi pi-search" />
                       </div>
                       <h3 style={{ margin: '0 0 0.5rem 0', color: 'var(--text-color)' }}>
-                        No services found
+                        {t('No services found')}
                       </h3>
-                      <p>Try adjusting your search or filter criteria.</p>
+                      <p>{t('Try adjusting your search or filter criteria.')}</p>
                       <Button
-                        label="Clear filters"
+                        label={t('Clear filters')}
                         icon="pi pi-times"
                         onClick={clearFilters}
                         className="p-button-outlined"
@@ -304,55 +307,7 @@ export default function SearchPage() {
               ) : (
                 services.map((service) => (
                   <div key={service.id} className="col-12 md:col-6 lg:col-4 mb-3">
-                    <Link to={`/services/${service.id}`} className="provider-service-card">
-                      <div
-                        className="provider-service-image"
-                        style={
-                          service.images?.[0]?.url
-                            ? { backgroundImage: `url(${service.images[0].url})` }
-                            : undefined
-                        }
-                      >
-                        {!service.images?.[0]?.url && (
-                          <div className="provider-service-image-empty">
-                            <i className="pi pi-image" />
-                          </div>
-                        )}
-                      </div>
-                      <div className="provider-service-body">
-                        <div
-                          className="flex align-items-center gap-2 mb-2 flex-wrap"
-                          style={{ rowGap: '0.25rem' }}
-                        >
-                          {service.category?.name && (
-                            <span className="provider-service-chip">
-                              {service.category.name}
-                            </span>
-                          )}
-                          {service.provider?.city && (
-                            <span className="text-xs text-color-secondary">
-                              <i className="pi pi-map-marker mr-1" />
-                              {service.provider.city}
-                            </span>
-                          )}
-                        </div>
-                        <h4 className="provider-service-name">{service.name}</h4>
-                        <div className="provider-service-footer">
-                          <span className="provider-service-rating">
-                            <Rating
-                              value={Number(service.avgRating) || 0}
-                              readOnly
-                              cancel={false}
-                              stars={5}
-                            />
-                            ({service.reviewCount || 0})
-                          </span>
-                          <span className="provider-service-price">
-                            {Number(service.basePrice ?? 0).toLocaleString()} TND
-                          </span>
-                        </div>
-                      </div>
-                    </Link>
+                    <ServiceCard service={service} />
                   </div>
                 ))
               )}

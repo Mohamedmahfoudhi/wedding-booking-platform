@@ -22,6 +22,11 @@ export class ServiceImageDto {
 }
 
 export class ServicePackageDto {
+  // Present for packages that already exist (updated in place); absent for new ones
+  @IsUUID()
+  @IsOptional()
+  id?: string;
+
   @IsString()
   name: string;
 

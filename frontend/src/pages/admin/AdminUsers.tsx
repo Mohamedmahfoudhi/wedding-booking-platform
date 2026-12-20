@@ -11,7 +11,7 @@ import { Dropdown } from 'primereact/dropdown';
 import { Skeleton } from 'primereact/skeleton';
 import { ConfirmDialog, confirmDialog } from 'primereact/confirmdialog';
 import { adminApi } from '../../api/client';
-import { User, UserRole } from '../../types';
+import { User } from '../../types';
 
 const roleOptions = [
   { label: 'All Roles', value: '' },
@@ -147,6 +147,7 @@ export default function AdminUsers() {
     <div className="flex gap-2">
       <Button
         icon="pi pi-eye"
+        aria-label="View details"
         className="p-button-rounded p-button-text"
         onClick={() => {
           setSelectedUser(rowData);
@@ -158,9 +159,11 @@ export default function AdminUsers() {
         className={`p-button-rounded p-button-text ${rowData.isActive ? 'p-button-warning' : 'p-button-success'}`}
         onClick={() => handleToggleStatus(rowData)}
         tooltip={rowData.isActive ? 'Deactivate' : 'Activate'}
+        aria-label={rowData.isActive ? 'Deactivate' : 'Activate'}
       />
       <Button
         icon="pi pi-trash"
+        aria-label="Delete"
         className="p-button-rounded p-button-text p-button-danger"
         onClick={() => handleDeleteUser(rowData)}
       />
@@ -185,7 +188,8 @@ export default function AdminUsers() {
           options={roleOptions}
           placeholder="Filter by role"
         />
-        <Button icon="pi pi-search" onClick={handleSearch} />
+        <Button icon="pi pi-search"
+        aria-label="Search" onClick={handleSearch} />
       </div>
       <span className="text-color-secondary">{totalRecords} users total</span>
     </div>
@@ -287,7 +291,7 @@ export default function AdminUsers() {
               <div className="col-6">
                 <p className="text-color-secondary text-sm mb-1">Email Verified</p>
                 <p className="m-0 font-medium">
-                  {selectedUser.emailVerified ? 'Yes' : 'No'}
+                  {selectedUser.isVerified ? 'Yes' : 'No'}
                 </p>
               </div>
             </div>

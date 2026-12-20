@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Controller,
   Get,
   Post,
@@ -17,6 +18,8 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { User, UserRole } from '../../database/entities/user.entity';
+import { ProvidersService } from '../providers/providers.service';
+import { WeeklyScheduleDto } from './dto/weekly-schedule.dto';
 
 @ApiTags('availability')
 @Controller('services/:serviceId/availability')
@@ -102,11 +105,21 @@ export class AvailabilityController {
 @Roles(UserRole.PROVIDER)
 @ApiBearerAuth()
 export class ProviderAvailabilityController {
-  constructor(private readonly availabilityService: AvailabilityService) {}
+  constructor(
+    private readonly availabilityService: AvailabilityService,
+    private readonly providersService: ProvidersService,
+  ) {}
+
+  /** Every route here acts on one service: it must be the caller's. */
+  private async ownService(user: User, serviceId: string): Promise<void> {
+    const profile = await this.providersService.findByUserId(user.id);
+    await this.availabilityService.assertServiceOwner(serviceId, profile.id);
+  }
 
   @Get()
   @ApiOperation({ summary: 'Get service availability settings' })
-  async getSchedule(@Param('serviceId') serviceId: string) {
+  async getSchedule(@CurrentUser() user: User, @Param('serviceId') serviceId: string) {
+    await this.ownService(user, serviceId);
     const schedule = await this.availabilityService.getWeeklySchedule(serviceId);
     return { schedule };
   }
@@ -114,20 +127,12 @@ export class ProviderAvailabilityController {
   @Put()
   @ApiOperation({ summary: 'Set weekly schedule' })
   async setSchedule(
+    @CurrentUser() user: User,
     @Param('serviceId') serviceId: string,
-    @Body() body: {
-      schedule: {
-        dayOfWeek: number;
-        startTime: string;
-        endTime: string;
-        isAvailable: boolean;
-      }[];
-    },
+    @Body() body: WeeklyScheduleDto,
   ) {
-    const schedule = await this.availabilityService.setWeeklySchedule(
-      serviceId,
-      body.schedule,
-    );
+    await this.ownService(user, serviceId);
+    const schedule = await this.availabilityService.setWeeklySchedule(serviceId, body.schedule);
     return {
       message: 'Schedule updated successfully',
       schedule,
@@ -137,10 +142,12 @@ export class ProviderAvailabilityController {
   @Get('blocked-dates')
   @ApiOperation({ summary: 'Get blocked dates' })
   async getBlockedDates(
+    @CurrentUser() user: User,
     @Param('serviceId') serviceId: string,
     @Query('start') start?: string,
     @Query('end') end?: string,
   ) {
+    await this.ownService(user, serviceId);
     const blockedDates = await this.availabilityService.getBlockedDates(
       serviceId,
       start ? new Date(start) : undefined,
@@ -152,9 +159,11 @@ export class ProviderAvailabilityController {
   @Post('blocked-dates')
   @ApiOperation({ summary: 'Block dates' })
   async blockDates(
+    @CurrentUser() user: User,
     @Param('serviceId') serviceId: string,
     @Body() body: { dates: { date: string; reason?: string }[] },
   ) {
+    await this.ownService(user, serviceId);
     const blockedDates = await this.availabilityService.blockDates(
       serviceId,
       body.dates.map((d) => ({ date: new Date(d.date), reason: d.reason })),
@@ -168,10 +177,56 @@ export class ProviderAvailabilityController {
   @Delete('blocked-dates/:blockedDateId')
   @ApiOperation({ summary: 'Unblock a date' })
   async unblockDate(
+    @CurrentUser() user: User,
     @Param('serviceId') serviceId: string,
     @Param('blockedDateId') blockedDateId: string,
   ) {
+    await this.ownService(user, serviceId);
     await this.availabilityService.unblockDate(serviceId, blockedDateId);
     return { message: 'Date unblocked successfully' };
+  }
+}
+
+@ApiTags('provider/availability')
+@Controller('provider/availability')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRole.PROVIDER)
+@ApiBearerAuth()
+export class ProviderScheduleController {
+  constructor(
+    private readonly availabilityService: AvailabilityService,
+    private readonly providersService: ProvidersService,
+  ) {}
+
+  private async providerId(user: User): Promise<string> {
+    return (await this.providersService.findByUserId(user.id)).id;
+  }
+
+  @Get('schedule')
+  @ApiOperation({ summary: 'Weekly schedule of each of my services' })
+  async getSchedules(@CurrentUser() user: User) {
+    return { services: await this.availabilityService.getProviderSchedules(await this.providerId(user)) };
+  }
+
+  @Put('schedule')
+  @ApiOperation({ summary: 'Apply one weekly schedule to my services (all of them by default)' })
+  async setSchedule(@CurrentUser() user: User, @Body() body: WeeklyScheduleDto) {
+    const updated = await this.availabilityService.setProviderSchedule(
+      await this.providerId(user),
+      body.schedule,
+      body.serviceIds,
+    );
+    return { message: `Schedule applied to ${updated} service${updated > 1 ? 's' : ''}`, updated };
+  }
+
+  @Get('calendar')
+  @ApiOperation({ summary: 'Bookings (confirmed and pending) and blocked dates for a period' })
+  async getCalendar(
+    @CurrentUser() user: User,
+    @Query('start') start: string,
+    @Query('end') end: string,
+  ) {
+    if (!start || !end) throw new BadRequestException('start and end are required');
+    return this.availabilityService.getProviderCalendar(await this.providerId(user), start, end);
   }
 }

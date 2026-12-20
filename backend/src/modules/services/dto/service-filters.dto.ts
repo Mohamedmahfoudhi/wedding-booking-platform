@@ -1,4 +1,13 @@
-import { IsString, IsNumber, IsBoolean, IsOptional, IsEnum, Min, Max } from 'class-validator';
+import {
+  IsString,
+  IsNumber,
+  IsBoolean,
+  IsOptional,
+  IsEnum,
+  Min,
+  Max,
+  MaxLength,
+} from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 
@@ -15,6 +24,14 @@ export enum SortOrder {
 }
 
 export class ServiceFiltersDto {
+  @ApiPropertyOptional({
+    description: 'Free text: service name, description, provider or category',
+  })
+  @IsString()
+  @MaxLength(100)
+  @IsOptional()
+  q?: string;
+
   @ApiPropertyOptional({ description: 'Category slug' })
   @IsString()
   @IsOptional()

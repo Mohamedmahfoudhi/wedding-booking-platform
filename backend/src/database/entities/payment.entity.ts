@@ -24,6 +24,25 @@ export enum PaymentStatus {
   PARTIALLY_REFUNDED = 'partially_refunded',
 }
 
+/**
+ * How the money was received. ONLINE goes through a payment gateway; every
+ * other method is recorded by the provider (offline payments).
+ */
+export enum PaymentMethod {
+  CASH = 'cash',
+  BANK_TRANSFER = 'bank_transfer',
+  CHEQUE = 'cheque',
+  CARD_TERMINAL = 'card_terminal',
+  ONLINE = 'online',
+}
+
+export const OFFLINE_PAYMENT_METHODS = [
+  PaymentMethod.CASH,
+  PaymentMethod.BANK_TRANSFER,
+  PaymentMethod.CHEQUE,
+  PaymentMethod.CARD_TERMINAL,
+] as const;
+
 @Entity('payments')
 export class Payment {
   @PrimaryGeneratedColumn('uuid')
@@ -54,8 +73,23 @@ export class Payment {
   })
   status: PaymentStatus;
 
-  @Column({ length: 50, nullable: true })
-  method: string;
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  method: PaymentMethod | null;
+
+  // Offline payments: when the money changed hands (may differ from createdAt)
+  @Column({ name: 'paid_at', type: 'date', nullable: true })
+  paidAt: string | null;
+
+  // Cheque number, transfer reference, receipt book number...
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  reference: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  note: string | null;
+
+  // User who recorded an offline payment
+  @Column({ name: 'recorded_by_id', type: 'uuid', nullable: true })
+  recordedById: string | null;
 
   @Column({ name: 'refund_amount', type: 'decimal', precision: 10, scale: 3, nullable: true })
   refundAmount: number;
