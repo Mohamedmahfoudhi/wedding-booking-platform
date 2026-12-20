@@ -8,5 +8,6 @@ export declare class CreateBookingDto {
     guestCount?: number;
     notes?: string;
     discount?: number;
+    total?: number;
     depositAmount?: number;
 }

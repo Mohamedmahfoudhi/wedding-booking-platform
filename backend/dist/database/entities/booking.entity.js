@@ -57,8 +57,8 @@ __decorate([
     __metadata("design:type", String)
 ], Booking.prototype, "packageId", void 0);
 __decorate([
-    (0, typeorm_1.Column)({ name: 'client_id' }),
-    __metadata("design:type", String)
+    (0, typeorm_1.Column)({ name: 'client_id', nullable: true }),
+    __metadata("design:type", Object)
 ], Booking.prototype, "clientId", void 0);
 __decorate([
     (0, typeorm_1.Column)({ name: 'provider_id' }),
@@ -172,9 +172,9 @@ __decorate([
     __metadata("design:type", service_package_entity_1.ServicePackage)
 ], Booking.prototype, "package", void 0);
 __decorate([
-    (0, typeorm_1.ManyToOne)(() => user_entity_1.User, (user) => user.bookings),
+    (0, typeorm_1.ManyToOne)(() => user_entity_1.User, (user) => user.bookings, { nullable: true }),
     (0, typeorm_1.JoinColumn)({ name: 'client_id' }),
-    __metadata("design:type", user_entity_1.User)
+    __metadata("design:type", Object)
 ], Booking.prototype, "client", void 0);
 __decorate([
     (0, typeorm_1.ManyToOne)(() => provider_profile_entity_1.ProviderProfile, (provider) => provider.bookings),

@@ -81,15 +81,20 @@ let BookingsService = class BookingsService {
         if (!service) {
             throw new common_1.NotFoundException('Service not found');
         }
+        const eventDate = new Date(createDto.eventDate);
+        const isAvailable = await this.availabilityService.checkAvailability(createDto.serviceId, eventDate, createDto.startTime, createDto.endTime);
+        if (!isAvailable) {
+            throw new common_1.BadRequestException('Selected date/time is not available');
+        }
         const subtotal = Number(service.basePrice);
-        const total = subtotal - (createDto.discount || 0);
+        const total = createDto.total != null ? Number(createDto.total) : subtotal;
         const booking = this.bookingRepository.create({
             bookingNumber: this.generateBookingNumber(),
             serviceId: createDto.serviceId,
             packageId: createDto.packageId,
             clientId: createDto.clientId || null,
             providerId,
-            eventDate: new Date(createDto.eventDate),
+            eventDate,
             startTime: createDto.startTime,
             endTime: createDto.endTime,
             guestCount: createDto.guestCount,
@@ -100,8 +105,9 @@ let BookingsService = class BookingsService {
             source: booking_entity_1.BookingSource.SAAS,
             status: booking_entity_1.BookingStatus.CONFIRMED,
             subtotal,
-            discount: createDto.discount || 0,
+            discount: 0,
             total,
+            depositAmount: createDto.depositAmount,
         });
         return this.bookingRepository.save(booking);
     }

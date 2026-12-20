@@ -10,6 +10,13 @@ import { InputTextarea } from 'primereact/inputtextarea';
 import { availabilityApi, providerServicesApi, providerBookingsApi } from '../../api/client';
 import { Service, Booking } from '../../types';
 
+const bookingClientName = (b: Booking): string => {
+  if (b.client) {
+    return `${b.client.firstName ?? ''} ${b.client.lastName ?? ''}`.trim();
+  }
+  return b.clientName?.trim() || '';
+};
+
 interface BlockedDate {
   id: string;
   date: Date;
@@ -498,14 +505,16 @@ export default function ProviderCalendar() {
                       <span className="calendar-section-count">{dayBookings.length}</span>
                     </div>
                     <div className="calendar-booking-list">
-                      {dayBookings.map((booking) => (
+                      {dayBookings.map((booking) => {
+                        const name = bookingClientName(booking);
+                        return (
                         <div key={booking.id} className="calendar-booking-item">
                           <div className="calendar-booking-avatar">
-                            {(booking.client?.firstName?.[0] || '?').toUpperCase()}
+                            {(name[0] || '?').toUpperCase()}
                           </div>
                           <div className="calendar-booking-body">
                             <div className="calendar-booking-name">
-                              {booking.client?.firstName} {booking.client?.lastName}
+                              {name || 'Guest'}
                             </div>
                             <div className="calendar-booking-service">
                               {booking.service?.name}
@@ -513,7 +522,8 @@ export default function ProviderCalendar() {
                           </div>
                           {statusChip(booking.status)}
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -560,7 +570,7 @@ export default function ProviderCalendar() {
                         <div className="calendar-upcoming-client">
                           <i className="pi pi-user" />
                           <span>
-                            {booking.client?.firstName} {booking.client?.lastName}
+                            {bookingClientName(booking) || 'Guest'}
                           </span>
                         </div>
                       </div>
