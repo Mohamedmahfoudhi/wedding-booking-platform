@@ -1,0 +1,7 @@
+/*
+ * Cascade-layer order. Must load before any other stylesheet.
+ * The PrimeReact theme lives in the `primereact` layer; putting our reset in an
+ * earlier layer lets theme spacing (button icon gaps, tag padding...) win over it,
+ * while unlayered app CSS and PrimeFlex utilities still override both.
+ */
+@layer reset, primereact;

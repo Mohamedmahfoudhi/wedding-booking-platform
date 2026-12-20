@@ -45,6 +45,8 @@ import { ScheduleModule } from '@nestjs/schedule';
         entities: [__dirname + '/database/entities/*.entity{.ts,.js}'],
         synchronize: configService.get('NODE_ENV') === 'development',
         logging: configService.get('NODE_ENV') === 'development',
+        // Our timestamps are UTC; keep the session in UTC whatever the server's default.
+        extra: { options: '-c timezone=UTC' },
         ssl: configService.get('DATABASE_SSL') === 'true'
           ? { rejectUnauthorized: false }
           : false,

@@ -12,6 +12,7 @@ import { Skeleton } from 'primereact/skeleton';
 import { ConfirmDialog, confirmDialog } from 'primereact/confirmdialog';
 import { categoriesApi, uploadApi } from '../../api/client';
 import { Category } from '../../types';
+import { t, tn } from '../../i18n';
 
 interface CategoryFormData {
   name: string;
@@ -76,8 +77,8 @@ export default function AdminCategories() {
 
   const handleDelete = (category: Category) => {
     confirmDialog({
-      message: `Are you sure you want to delete "${category.name}"? This will also affect all services in this category.`,
-      header: 'Delete Category',
+      message: t('Are you sure you want to delete "{{name}}"? This will also affect all services in this category.', { name: category.name }),
+      header: t('Delete Category'),
       icon: 'pi pi-exclamation-triangle',
       acceptClassName: 'p-button-danger',
       accept: async () => {
@@ -85,15 +86,15 @@ export default function AdminCategories() {
           await categoriesApi.delete(category.id);
           toast.current?.show({
             severity: 'success',
-            summary: 'Deleted',
-            detail: 'Category deleted successfully',
+            summary: t('Deleted'),
+            detail: t('Category deleted successfully'),
           });
           loadCategories();
         } catch (error: any) {
           toast.current?.show({
             severity: 'error',
-            summary: 'Error',
-            detail: error.response?.data?.message || 'Failed to delete category',
+            summary: t('Error'),
+            detail: error.response?.data?.message || t('Failed to delete category'),
           });
         }
       },
@@ -123,14 +124,14 @@ export default function AdminCategories() {
       }));
       toast.current?.show({
         severity: 'success',
-        summary: 'Uploaded',
-        detail: 'Image uploaded successfully',
+        summary: t('Uploaded'),
+        detail: t('Image uploaded successfully'),
       });
     } catch (error) {
       toast.current?.show({
         severity: 'error',
-        summary: 'Error',
-        detail: 'Failed to upload image',
+        summary: t('Error'),
+        detail: t('Failed to upload image'),
       });
     }
   };
@@ -139,8 +140,8 @@ export default function AdminCategories() {
     if (!formData.name || !formData.slug) {
       toast.current?.show({
         severity: 'warn',
-        summary: 'Validation Error',
-        detail: 'Name and slug are required',
+        summary: t('Validation Error'),
+        detail: t('Name and slug are required'),
       });
       return;
     }
@@ -151,15 +152,15 @@ export default function AdminCategories() {
         await categoriesApi.update(selectedCategory.id, formData);
         toast.current?.show({
           severity: 'success',
-          summary: 'Updated',
-          detail: 'Category updated successfully',
+          summary: t('Updated'),
+          detail: t('Category updated successfully'),
         });
       } else {
         await categoriesApi.create(formData);
         toast.current?.show({
           severity: 'success',
-          summary: 'Created',
-          detail: 'Category created successfully',
+          summary: t('Created'),
+          detail: t('Category created successfully'),
         });
       }
       setDialogVisible(false);
@@ -167,8 +168,8 @@ export default function AdminCategories() {
     } catch (error: any) {
       toast.current?.show({
         severity: 'error',
-        summary: 'Error',
-        detail: error.response?.data?.message || 'Failed to save category',
+        summary: t('Error'),
+        detail: error.response?.data?.message || t('Failed to save category'),
       });
     } finally {
       setSaving(false);
@@ -190,13 +191,13 @@ export default function AdminCategories() {
     <div className="flex gap-2">
       <Button
         icon="pi pi-pencil"
-        aria-label="Edit"
+        aria-label={t('Edit')}
         className="p-button-rounded p-button-text"
         onClick={() => handleEdit(rowData)}
       />
       <Button
         icon="pi pi-trash"
-        aria-label="Delete"
+        aria-label={t('Delete')}
         className="p-button-rounded p-button-text p-button-danger"
         onClick={() => handleDelete(rowData)}
       />
@@ -205,9 +206,9 @@ export default function AdminCategories() {
 
   const header = (
     <div className="flex justify-content-between align-items-center">
-      <span>{categories.length} categories total</span>
+      <span>{tn('{{count}} category in total', '{{count}} categories in total', categories.length)}</span>
       <Button
-        label="Add Category"
+        label={t('Add Category')}
         icon="pi pi-plus"
         onClick={handleAdd}
       />
@@ -217,7 +218,7 @@ export default function AdminCategories() {
   if (loading) {
     return (
       <div>
-        <h2 className="text-2xl font-bold mb-4">Categories</h2>
+        <h2 className="text-2xl font-bold mb-4">{t('Categories')}</h2>
         <Card>
           <Skeleton height="400px" />
         </Card>
@@ -230,22 +231,22 @@ export default function AdminCategories() {
       <Toast ref={toast} />
       <ConfirmDialog />
 
-      <h2 className="text-2xl font-bold mb-4">Categories</h2>
+      <h2 className="text-2xl font-bold mb-4">{t('Categories')}</h2>
 
       <Card>
         <DataTable
           value={categories}
-          responsiveLayout="scroll"
+          responsiveLayout="stack" breakpoint="767.98px"
           header={header}
-          emptyMessage="No categories found"
+          emptyMessage={t('No categories found')}
         >
-          <Column header="Image" body={imageTemplate} style={{ width: '60px' }} />
-          <Column field="name" header="Name" sortable />
-          <Column field="slug" header="Slug" />
-          <Column field="description" header="Description" />
+          <Column header={t('Image')} body={imageTemplate} style={{ width: '60px' }} />
+          <Column field="name" header={t('Name')} sortable />
+          <Column field="slug" header={t('Slug')} />
+          <Column field="description" header={t('Description')} />
           <Column
             field="serviceCount"
-            header="Services"
+            header={t('Services')}
             body={(row) => row.serviceCount || 0}
             sortable
           />
@@ -255,19 +256,19 @@ export default function AdminCategories() {
 
       {/* Category Form Dialog */}
       <Dialog
-        header={isEdit ? 'Edit Category' : 'Add Category'}
+        header={isEdit ? t('Edit Category') : t('Add Category')}
         visible={dialogVisible}
         onHide={() => setDialogVisible(false)}
         style={{ width: '500px' }}
         footer={
           <div className="flex justify-content-end gap-2">
             <Button
-              label="Cancel"
+              label={t('Cancel')}
               className="p-button-text"
               onClick={() => setDialogVisible(false)}
             />
             <Button
-              label={isEdit ? 'Update' : 'Create'}
+              label={isEdit ? t('Update') : t('Create')}
               icon="pi pi-check"
               onClick={handleSave}
               loading={saving}
@@ -277,17 +278,17 @@ export default function AdminCategories() {
       >
         <div className="flex flex-column gap-4">
           <div className="field">
-            <label htmlFor="name" className="block font-medium mb-2">Name *</label>
+            <label htmlFor="name" className="block font-medium mb-2">{t('Name *')}</label>
             <InputText id="name"
               value={formData.name}
               onChange={(e) => handleChange('name', e.target.value)}
               className="w-full"
-              placeholder="Category name"
+              placeholder={t('Category name')}
             />
           </div>
 
           <div className="field">
-            <label htmlFor="slug" className="block font-medium mb-2">Slug *</label>
+            <label htmlFor="slug" className="block font-medium mb-2">{t('Slug *')}</label>
             <InputText id="slug"
               value={formData.slug}
               onChange={(e) => handleChange('slug', e.target.value)}
@@ -295,44 +296,44 @@ export default function AdminCategories() {
               placeholder="category-slug"
             />
             <small className="text-color-secondary">
-              URL-friendly identifier (auto-generated from name)
+              {t('URL-friendly identifier (auto-generated from name)')}
             </small>
           </div>
 
           <div className="field">
-            <label htmlFor="description" className="block font-medium mb-2">Description</label>
+            <label htmlFor="description" className="block font-medium mb-2">{t('Description')}</label>
             <InputTextarea id="description"
               value={formData.description}
               onChange={(e) => handleChange('description', e.target.value)}
               className="w-full"
               rows={3}
-              placeholder="Category description"
+              placeholder={t('Category description')}
             />
           </div>
 
           <div className="field">
-            <label htmlFor="icon-primeicons-class" className="block font-medium mb-2">Icon (PrimeIcons class)</label>
+            <label htmlFor="icon-primeicons-class" className="block font-medium mb-2">{t('Icon (PrimeIcons class)')}</label>
             <InputText id="icon-primeicons-class"
               value={formData.icon}
               onChange={(e) => handleChange('icon', e.target.value)}
               className="w-full"
-              placeholder="e.g., pi pi-building"
+              placeholder={t('e.g., pi pi-building')}
             />
             {formData.icon && (
               <div className="mt-2 flex align-items-center gap-2">
                 <i className={formData.icon} />
-                <span className="text-sm text-color-secondary">Preview</span>
+                <span className="text-sm text-color-secondary">{t('Preview')}</span>
               </div>
             )}
           </div>
 
           <div className="field">
-            <span className="block font-medium mb-2" id="category-image-label">Image</span>
+            <span className="block font-medium mb-2" id="category-image-label">{t('Image')}</span>
             {formData.image && (
               <div className="mb-2">
                 <img
                   src={formData.image}
-                  alt="Category image preview"
+                  alt={t('Category image preview')}
                   className="border-round"
                   style={{ maxWidth: '200px', maxHeight: '100px', objectFit: 'cover' }}
                 />
@@ -344,7 +345,7 @@ export default function AdminCategories() {
               maxFileSize={2000000}
               customUpload
               uploadHandler={handleImageUpload}
-              chooseLabel="Upload Image"
+              chooseLabel={t('Upload Image')}
               auto
             />
           </div>

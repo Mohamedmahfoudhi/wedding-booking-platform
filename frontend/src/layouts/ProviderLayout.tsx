@@ -9,27 +9,28 @@ import WorkspaceNav from '../components/layout/WorkspaceNav';
 import { activeNavLabel, isNavItemActive, WorkspaceNavItem } from '../components/layout/navItems';
 import NotificationBell from '../components/layout/NotificationBell';
 import { UserRole } from '../types';
+import { t, currentLanguage } from '../i18n';
 
 const ROOT = '/provider';
 
 // The four destinations used most on a phone; everything else is under "More".
 const tabItems: WorkspaceNavItem[] = [
-  { label: 'Home', icon: 'pi pi-home', path: ROOT },
-  { label: 'Bookings', icon: 'pi pi-calendar', path: '/provider/bookings' },
-  { label: 'Calendar', icon: 'pi pi-calendar-plus', path: '/provider/calendar' },
-  { label: 'Messages', icon: 'pi pi-comments', path: '/provider/messages' },
+  { label: t('Home'), icon: 'pi pi-home', path: ROOT },
+  { label: t('Bookings'), icon: 'pi pi-calendar', path: '/provider/bookings' },
+  { label: t('Calendar'), icon: 'pi pi-calendar-plus', path: '/provider/calendar' },
+  { label: t('Messages'), icon: 'pi pi-comments', path: '/provider/messages' },
 ];
 
 const navItems: WorkspaceNavItem[] = [
-  { label: 'Dashboard', icon: 'pi pi-home', path: ROOT },
-  { label: 'Bookings', icon: 'pi pi-calendar', path: '/provider/bookings' },
-  { label: 'Calendar', icon: 'pi pi-calendar-plus', path: '/provider/calendar' },
-  { label: 'Messages', icon: 'pi pi-comments', path: '/provider/messages' },
-  { label: 'Clients', icon: 'pi pi-users', path: '/provider/clients' },
-  { label: 'Services', icon: 'pi pi-list', path: '/provider/services' },
-  { label: 'Reviews', icon: 'pi pi-star', path: '/provider/reviews' },
-  { label: 'Plan & billing', icon: 'pi pi-credit-card', path: '/provider/billing' },
-  { label: 'Settings', icon: 'pi pi-cog', path: '/provider/settings' },
+  { label: t('Dashboard'), icon: 'pi pi-home', path: ROOT },
+  { label: t('Bookings'), icon: 'pi pi-calendar', path: '/provider/bookings' },
+  { label: t('Calendar'), icon: 'pi pi-calendar-plus', path: '/provider/calendar' },
+  { label: t('Messages'), icon: 'pi pi-comments', path: '/provider/messages' },
+  { label: t('Clients'), icon: 'pi pi-users', path: '/provider/clients' },
+  { label: t('Services'), icon: 'pi pi-list', path: '/provider/services' },
+  { label: t('Reviews'), icon: 'pi pi-star', path: '/provider/reviews' },
+  { label: t('Plan & billing'), icon: 'pi pi-credit-card', path: '/provider/billing' },
+  { label: t('Settings'), icon: 'pi pi-cog', path: '/provider/settings' },
 ];
 
 export default function ProviderLayout() {
@@ -47,18 +48,18 @@ export default function ProviderLayout() {
 
   const userMenuItems = [
     {
-      label: 'View Marketplace',
+      label: t('View Marketplace'),
       icon: 'pi pi-external-link',
       command: () => navigate('/'),
     },
     {
-      label: 'Profile Settings',
+      label: t('Profile Settings'),
       icon: 'pi pi-user',
       command: () => navigate('/provider/settings'),
     },
     { separator: true },
     {
-      label: 'Logout',
+      label: t('Logout'),
       icon: 'pi pi-sign-out',
       command: handleLogout,
     },
@@ -68,7 +69,7 @@ export default function ProviderLayout() {
     <div className="sidebar-logo">
       <Link to={ROOT} className="no-underline text-primary" onClick={() => setDrawerOpen(false)}>
         <i className="pi pi-heart-fill mr-2" aria-hidden="true"></i>
-        WeddingBook
+        {t('WeddingBook')}
       </Link>
     </div>
   );
@@ -76,7 +77,7 @@ export default function ProviderLayout() {
   const addServiceButton = (
     <div className="mt-auto pt-4 border-top-1 surface-border">
       <Button
-        label="Add Service"
+        label={t('Add Service')}
         icon="pi pi-plus"
         className="w-full"
         onClick={() => {
@@ -89,9 +90,9 @@ export default function ProviderLayout() {
 
   return (
     <div className="flex min-h-screen">
-      <a href="#main-content" className="skip-link">Skip to main content</a>
+      <a href="#main-content" className="skip-link">{t('Skip to main content')}</a>
       {/* Desktop sidebar */}
-      <aside className="sidebar flex flex-column">
+      <aside className="sidebar">
         {logo}
         <WorkspaceNav items={navItems} rootPath={ROOT} />
         {addServiceButton}
@@ -101,8 +102,9 @@ export default function ProviderLayout() {
       <Sidebar
         visible={drawerOpen}
         onHide={() => setDrawerOpen(false)}
+        position={currentLanguage() === 'ar' ? 'right' : 'left'}
         className="workspace-drawer"
-        aria-label="Workspace navigation"
+        aria-label={t('Workspace navigation')}
       >
         <div className="flex flex-column h-full">
           {logo}
@@ -119,10 +121,10 @@ export default function ProviderLayout() {
               icon="pi pi-bars"
               className="p-button-text p-button-rounded workspace-menu-btn"
               onClick={() => setDrawerOpen(true)}
-              aria-label="Open menu"
+              aria-label={t('Open menu')}
             />
             <h1 className="text-xl font-semibold m-0">
-              {activeNavLabel(navItems, pathname, ROOT) ?? 'Provider Dashboard'}
+              {activeNavLabel(navItems, pathname, ROOT) ?? t('Provider Dashboard')}
             </h1>
           </div>
           <div className="flex align-items-center gap-2 md:gap-3">
@@ -132,7 +134,7 @@ export default function ProviderLayout() {
               className="workspace-user-trigger"
               onClick={(e) => menuRef.current?.toggle(e)}
               aria-haspopup="menu"
-              aria-label="Account menu"
+              aria-label={t('Account menu')}
             >
               <span className="w-2rem h-2rem border-circle bg-primary flex align-items-center justify-content-center text-white">
                 {user?.firstName?.charAt(0) || 'U'}
@@ -150,7 +152,7 @@ export default function ProviderLayout() {
       </div>
 
       {/* Bottom tab bar (phones only) */}
-      <nav className="workspace-tabbar" aria-label="Quick navigation">
+      <nav className="workspace-tabbar" aria-label={t('Quick navigation')}>
         {tabItems.map((item) => {
           const active = isNavItemActive(item, pathname, ROOT);
           return (
@@ -165,9 +167,9 @@ export default function ProviderLayout() {
             </Link>
           );
         })}
-        <button type="button" onClick={() => setDrawerOpen(true)} aria-label="More: all sections">
+        <button type="button" onClick={() => setDrawerOpen(true)} aria-label={t('More: all sections')}>
           <i className="pi pi-bars" aria-hidden="true" />
-          More
+          {t('More')}
         </button>
       </nav>
     </div>

@@ -20,12 +20,14 @@ import BookingPayments from '../../components/bookings/BookingPayments';
 import { OFFLINE_METHOD_OPTIONS, balanceDue } from '../../utils/payments';
 import { providerBookingsApi, providerServicesApi } from '../../api/client';
 import { Booking, BookingStatus, RecordPaymentInput, Service, ServicePackage } from '../../types';
+import { servicePriceFor } from '../../utils/pricing';
 import { formatDate, formatTND, toLocalDateString } from '../../utils/format';
 import {
   apiErrorMessage,
   bookingStatusLabel,
   bookingStatusSeverity,
 } from '../../utils/bookingStatus';
+import { t, tn } from '../../i18n';
 
 interface ManualBookingForm {
   serviceId: string;
@@ -80,12 +82,12 @@ const STATUS_FILTERS: {
   status?: BookingStatus;
   countKey: keyof BookingStats;
 }[] = [
-  { key: 'all', label: 'All', countKey: 'totalBookings' },
-  { key: 'pending', label: 'Pending', status: BookingStatus.PENDING, countKey: 'pendingBookings' },
-  { key: 'confirmed', label: 'Confirmed', status: BookingStatus.CONFIRMED, countKey: 'confirmedBookings' },
-  { key: 'completed', label: 'Completed', status: BookingStatus.COMPLETED, countKey: 'completedBookings' },
-  { key: 'cancelled', label: 'Cancelled', status: BookingStatus.CANCELLED, countKey: 'cancelledBookings' },
-  { key: 'no_show', label: 'No-show', status: BookingStatus.NO_SHOW, countKey: 'noShowBookings' },
+  { key: 'all', label: t('All'), countKey: 'totalBookings' },
+  { key: 'pending', label: t('Pending'), status: BookingStatus.PENDING, countKey: 'pendingBookings' },
+  { key: 'confirmed', label: t('Confirmed'), status: BookingStatus.CONFIRMED, countKey: 'confirmedBookings' },
+  { key: 'completed', label: t('Completed'), status: BookingStatus.COMPLETED, countKey: 'completedBookings' },
+  { key: 'cancelled', label: t('Cancelled'), status: BookingStatus.CANCELLED, countKey: 'cancelledBookings' },
+  { key: 'no_show', label: t('No-show'), status: BookingStatus.NO_SHOW, countKey: 'noShowBookings' },
 ];
 
 const PAGE_SIZE = 10;
@@ -109,7 +111,7 @@ const stringToTime = (value: string): Date | null => {
 const clientDisplayName = (booking: Booking) =>
   (booking.client
     ? `${booking.client.firstName ?? ''} ${booking.client.lastName ?? ''}`.trim()
-    : booking.clientName?.trim()) || 'Guest';
+    : booking.clientName?.trim()) || t('Guest');
 
 type ReasonDialog = { mode: 'reject' | 'cancel'; booking: Booking } | null;
 
@@ -174,7 +176,7 @@ export default function ProviderBookings() {
     } catch (error) {
       toast.current?.show({
         severity: 'error',
-        summary: 'Error',
+        summary: t('Error'),
         detail: apiErrorMessage(error, 'Failed to load bookings'),
       });
     } finally {
@@ -231,8 +233,8 @@ export default function ProviderBookings() {
       .catch(() =>
         toast.current?.show({
           severity: 'warn',
-          summary: 'Booking not found',
-          detail: 'This booking does not exist or is not yours.',
+          summary: t('Booking not found'),
+          detail: t('This booking does not exist or is not yours.'),
         }),
       );
   }, [searchParams]);
@@ -261,15 +263,19 @@ export default function ProviderBookings() {
       const response = await providerBookingsApi.confirm(booking.id);
       const declined: number = response.data.data?.declinedRequests ?? 0;
       afterAction(
-        'Confirmed',
+        t('Confirmed'),
         declined > 0
-          ? `Booking confirmed and the client notified. ${declined} other request${declined > 1 ? 's' : ''} for that date ${declined > 1 ? 'were' : 'was'} declined automatically.`
-          : 'Booking confirmed. The client has been notified.',
+          ? tn(
+              'Booking confirmed and the client notified. {{count}} other request for that date was declined automatically.',
+              'Booking confirmed and the client notified. {{count}} other requests for that date were declined automatically.',
+              declined,
+            )
+          : t('Booking confirmed. The client has been notified.'),
       );
     } catch (error) {
       toast.current?.show({
         severity: 'error',
-        summary: 'Could not confirm',
+        summary: t('Could not confirm'),
         detail: apiErrorMessage(error, 'Failed to confirm booking'),
         life: 6000,
       });
@@ -290,17 +296,17 @@ export default function ProviderBookings() {
     try {
       if (mode === 'reject') {
         await providerBookingsApi.reject(booking.id, reason.trim() || undefined);
-        afterAction('Rejected', 'Booking request rejected. The client has been notified.');
+        afterAction(t('Rejected'), t('Booking request rejected. The client has been notified.'));
       } else {
         await providerBookingsApi.cancel(booking.id, reason.trim() || undefined);
-        afterAction('Cancelled', 'Booking cancelled. The client has been notified.');
+        afterAction(t('Cancelled'), t('Booking cancelled. The client has been notified.'));
       }
       setReasonDialog(null);
     } catch (error) {
       toast.current?.show({
         severity: 'error',
-        summary: 'Error',
-        detail: apiErrorMessage(error, `Failed to ${mode} booking`),
+        summary: t('Error'),
+        detail: apiErrorMessage(error, mode === 'reject' ? 'Failed to reject booking' : 'Failed to cancel booking'),
       });
     } finally {
       setProcessing(false);
@@ -325,7 +331,7 @@ export default function ProviderBookings() {
         } catch (error) {
           toast.current?.show({
             severity: 'error',
-            summary: 'Error',
+            summary: t('Error'),
             detail: apiErrorMessage(error, 'Action failed'),
           });
         }
@@ -334,20 +340,20 @@ export default function ProviderBookings() {
 
   const handleComplete = (booking: Booking) =>
     confirmThen(
-      'Mark this booking as completed? The client will be asked to leave a review.',
-      'Complete booking',
+      t('Mark this booking as completed? The client will be asked to leave a review.'),
+      t('Complete booking'),
       'pi pi-check-circle',
       () => providerBookingsApi.complete(booking.id),
-      ['Completed', 'Booking marked as completed'],
+      [t('Completed'), t('Booking marked as completed')],
     );
 
   const handleNoShow = (booking: Booking) =>
     confirmThen(
-      'Mark this booking as a no-show? Use this when the client did not turn up.',
-      'Mark as no-show',
+      t('Mark this booking as a no-show? Use this when the client did not turn up.'),
+      t('Mark as no-show'),
       'pi pi-user-minus',
       () => providerBookingsApi.markNoShow(booking.id),
-      ['Updated', 'Booking marked as no-show'],
+      [t('Updated'), t('Booking marked as no-show')],
     );
 
   // ---------- Manual booking ----------
@@ -371,19 +377,22 @@ export default function ProviderBookings() {
     if (!selectedService) return null;
     return (selectedService.packages || [])
       .filter((p) => createForm.packageIds.includes(p.id))
-      .reduce((sum, p) => sum + Number(p.price), Number(selectedService.basePrice));
-  }, [selectedService, createForm.packageIds]);
+      .reduce(
+        (sum, p) => sum + Number(p.price),
+        servicePriceFor(selectedService, createForm.startTime, createForm.endTime),
+      );
+  }, [selectedService, createForm.packageIds, createForm.startTime, createForm.endTime]);
 
   const handleCreate = async () => {
     const missing = !createForm.serviceId
-      ? 'Pick a service for this booking'
+      ? t('Pick a service for this booking')
       : !createForm.eventDate
-        ? 'Pick the event date'
+        ? t('Pick the event date')
         : !createForm.clientName.trim()
-          ? 'Enter the client name'
+          ? t('Enter the client name')
           : null;
     if (missing) {
-      toast.current?.show({ severity: 'warn', summary: 'Missing information', detail: missing });
+      toast.current?.show({ severity: 'warn', summary: t('Missing information'), detail: missing });
       return;
     }
 
@@ -407,8 +416,8 @@ export default function ProviderBookings() {
         if (!createForm.paidNowAmount || createForm.paidNowAmount <= 0) {
           toast.current?.show({
             severity: 'warn',
-            summary: 'Missing information',
-            detail: 'Enter the amount received now, or untick "Payment received now"',
+            summary: t('Missing information'),
+            detail: t('Enter the amount received now, or untick "Payment received now"'),
           });
           setCreating(false);
           return;
@@ -422,15 +431,15 @@ export default function ProviderBookings() {
       await providerBookingsApi.create(payload);
       toast.current?.show({
         severity: 'success',
-        summary: 'Booking created',
-        detail: 'The booking has been added to your calendar',
+        summary: t('Booking created'),
+        detail: t('The booking has been added to your calendar'),
       });
       setCreateVisible(false);
       refresh();
     } catch (error) {
       toast.current?.show({
         severity: 'error',
-        summary: 'Error',
+        summary: t('Error'),
         detail: apiErrorMessage(error, 'Failed to create booking'),
       });
     } finally {
@@ -467,14 +476,14 @@ export default function ProviderBookings() {
     if (row.status === BookingStatus.CANCELLED) return <span className="text-color-secondary">—</span>;
     const due = balanceDue(row.total, row.amountPaid);
     if (row.fullyPaid || due === 0) {
-      return <Tag value="Paid" severity="success" />;
+      return <Tag value={t('Paid')} severity="success" />;
     }
     return (
       <div className="flex flex-column">
         <span className="text-sm">
-          {formatTND(row.amountPaid ?? 0)} <span className="text-color-secondary">paid</span>
+          {t('{{amount}} paid', { amount: formatTND(row.amountPaid ?? 0) })}
         </span>
-        <span className="text-xs text-orange-600">{formatTND(due)} due</span>
+        <span className="text-xs text-orange-600">{t('{{amount}} due', { amount: formatTND(due) })}</span>
       </div>
     );
   };
@@ -484,9 +493,9 @@ export default function ProviderBookings() {
       <Button
         icon="pi pi-eye"
         className="p-button-rounded p-button-text"
-        tooltip="View details"
+        tooltip={t('View details')}
         tooltipOptions={{ position: 'top' }}
-        aria-label="View details"
+        aria-label={t('View details')}
         onClick={() => openDetails(rowData)}
       />
       {rowData.status === BookingStatus.PENDING && (
@@ -494,18 +503,18 @@ export default function ProviderBookings() {
           <Button
             icon="pi pi-check"
             className="p-button-rounded p-button-text p-button-success"
-            tooltip="Confirm"
+            tooltip={t('Confirm')}
             tooltipOptions={{ position: 'top' }}
-            aria-label="Confirm"
+            aria-label={t('Confirm')}
             onClick={() => handleConfirm(rowData)}
             disabled={processing}
           />
           <Button
             icon="pi pi-times"
             className="p-button-rounded p-button-text p-button-danger"
-            tooltip="Reject"
+            tooltip={t('Reject')}
             tooltipOptions={{ position: 'top' }}
-            aria-label="Reject"
+            aria-label={t('Reject')}
             onClick={() => openReasonDialog('reject', rowData)}
           />
         </>
@@ -514,9 +523,9 @@ export default function ProviderBookings() {
         <Button
           icon="pi pi-check-circle"
           className="p-button-rounded p-button-text"
-          tooltip="Mark as completed"
+          tooltip={t('Mark as completed')}
           tooltipOptions={{ position: 'top' }}
-          aria-label="Mark as completed"
+          aria-label={t('Mark as completed')}
           onClick={() => handleComplete(rowData)}
         />
       )}
@@ -529,13 +538,13 @@ export default function ProviderBookings() {
       return (
         <div className="flex justify-content-end gap-2">
           <Button
-            label="Reject"
+            label={t('Reject')}
             icon="pi pi-times"
             className="p-button-danger p-button-outlined"
             onClick={() => openReasonDialog('reject', selectedBooking)}
           />
           <Button
-            label="Confirm booking"
+            label={t('Confirm booking')}
             icon="pi pi-check"
             onClick={() => handleConfirm(selectedBooking)}
             loading={processing}
@@ -547,19 +556,19 @@ export default function ProviderBookings() {
       return (
         <div className="flex flex-wrap justify-content-end gap-2">
           <Button
-            label="Cancel booking"
+            label={t('Cancel booking')}
             icon="pi pi-ban"
             className="p-button-danger p-button-text"
             onClick={() => openReasonDialog('cancel', selectedBooking)}
           />
           <Button
-            label="No-show"
+            label={t('No-show')}
             icon="pi pi-user-minus"
             className="p-button-secondary p-button-outlined"
             onClick={() => handleNoShow(selectedBooking)}
           />
           <Button
-            label="Mark completed"
+            label={t('Mark completed')}
             icon="pi pi-check-circle"
             onClick={() => handleComplete(selectedBooking)}
           />
@@ -584,9 +593,9 @@ export default function ProviderBookings() {
       <ConfirmDialog />
 
       <div className="flex align-items-center justify-content-between mb-4 gap-2">
-        <h2 className="text-2xl font-bold m-0">Bookings</h2>
+        <h2 className="text-2xl font-bold m-0">{t('Bookings')}</h2>
         <Button
-          label="New booking"
+          label={t('New booking')}
           icon="pi pi-plus"
           onClick={() => {
             setCreateForm(emptyForm);
@@ -597,7 +606,7 @@ export default function ProviderBookings() {
 
       <div className="dashboard-panel">
         <div className="flex flex-column md:flex-row md:justify-content-between md:align-items-center gap-3 mb-3">
-          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter by status">
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label={t('Filter by status')}>
             {STATUS_FILTERS.map((f) => (
               <button
                 key={f.key}
@@ -617,8 +626,8 @@ export default function ProviderBookings() {
             <InputText
               value={search}
               onChange={(e) => changeSearch(e.target.value)}
-              placeholder="Client, phone, booking #, service"
-              aria-label="Search bookings"
+              placeholder={t('Client, phone, booking #, service')}
+              aria-label={t('Search bookings')}
               className="w-full"
             />
           </span>
@@ -633,26 +642,26 @@ export default function ProviderBookings() {
           totalRecords={totalRecords}
           onPage={(e: DataTablePageEvent) => setFirst(e.first)}
           loading={loading}
-          responsiveLayout="scroll"
+          responsiveLayout="stack" breakpoint="767.98px"
           emptyMessage={
             <div className="dashboard-empty">
               <div className="dashboard-empty-icon">
                 <i className="pi pi-calendar" />
               </div>
-              <p>{debouncedSearch ? 'No bookings match your search.' : 'No bookings in this view.'}</p>
+              <p>{debouncedSearch ? t('No bookings match your search.') : t('No bookings in this view.')}</p>
             </div>
           }
         >
-          <Column header="Client" body={clientTemplate} />
-          <Column field="service.name" header="Service" />
-          <Column header="Event date" body={(row: Booking) => formatDate(row.eventDate)} />
+          <Column header={t('Client')} body={clientTemplate} />
+          <Column field="service.name" header={t('Service')} />
+          <Column header={t('Event date')} body={(row: Booking) => formatDate(row.eventDate)} />
           <Column
-            header="Total"
+            header={t('Total')}
             body={(row: Booking) => <span className="font-semibold">{formatTND(row.total)}</span>}
           />
-          <Column header="Payment" body={paymentTemplate} />
+          <Column header={t('Payment')} body={paymentTemplate} />
           <Column
-            header="Status"
+            header={t('Status')}
             body={(row: Booking) => (
               <Tag value={bookingStatusLabel(row.status)} severity={bookingStatusSeverity(row.status)} />
             )}
@@ -663,7 +672,7 @@ export default function ProviderBookings() {
 
       {/* Booking Details Dialog */}
       <Dialog
-        header="Booking details"
+        header={t('Booking details')}
         visible={detailsVisible}
         onHide={() => setDetailsVisible(false)}
         style={{ width: '600px' }}
@@ -685,7 +694,7 @@ export default function ProviderBookings() {
 
       {/* Create Booking Dialog */}
       <Dialog
-        header="New booking"
+        header={t('New booking')}
         visible={createVisible}
         onHide={() => setCreateVisible(false)}
         style={{ width: '640px' }}
@@ -694,12 +703,12 @@ export default function ProviderBookings() {
         footer={
           <div className="flex justify-content-end gap-2">
             <Button
-              label="Cancel"
+              label={t('Cancel')}
               className="p-button-text"
               onClick={() => setCreateVisible(false)}
             />
             <Button
-              label="Create booking"
+              label={t('Create booking')}
               icon="pi pi-check"
               onClick={handleCreate}
               loading={creating}
@@ -710,7 +719,7 @@ export default function ProviderBookings() {
         <div className="grid formgrid" style={{ padding: '1.25rem 1.5rem 0.25rem', margin: 0 }}>
           <div className="col-12">
             <div className="field">
-              <label htmlFor="mb-service" className="services-form-label">Service *</label>
+              <label htmlFor="mb-service" className="services-form-label">{t('Service *')}</label>
               <Dropdown
                 inputId="mb-service"
                 value={createForm.serviceId}
@@ -718,7 +727,7 @@ export default function ProviderBookings() {
                   setCreateForm((f) => ({ ...f, serviceId: e.value, packageIds: [] }))
                 }
                 options={services.map((s) => ({ label: s.name, value: s.id }))}
-                placeholder="Select a service"
+                placeholder={t('Select a service')}
                 className="w-full"
                 filter
               />
@@ -728,13 +737,13 @@ export default function ProviderBookings() {
           {packageOptions.length > 0 && (
             <div className="col-12">
               <div className="field">
-                <label htmlFor="mb-packages" className="services-form-label">Add-ons (optional)</label>
+                <label htmlFor="mb-packages" className="services-form-label">{t('Add-ons (optional)')}</label>
                 <MultiSelect
                   inputId="mb-packages"
                   value={createForm.packageIds}
                   onChange={(e) => setCreateForm((f) => ({ ...f, packageIds: e.value }))}
                   options={packageOptions}
-                  placeholder="No add-ons"
+                  placeholder={t('No add-ons')}
                   display="chip"
                   className="w-full"
                 />
@@ -744,7 +753,7 @@ export default function ProviderBookings() {
 
           <div className="col-12 md:col-6">
             <div className="field">
-              <label htmlFor="mb-client-name" className="services-form-label">Client name *</label>
+              <label htmlFor="mb-client-name" className="services-form-label">{t('Client name *')}</label>
               <AutoComplete
                 inputId="mb-client-name"
                 value={createForm.clientName}
@@ -762,7 +771,7 @@ export default function ProviderBookings() {
                   <div className="flex flex-column">
                     <span>{c.name}</span>
                     <small className="text-color-secondary">
-                      {[c.phone, c.email].filter(Boolean).join(' · ')} · {c.bookings} booking{c.bookings > 1 ? 's' : ''}
+                      {[c.phone, c.email].filter(Boolean).join(' · ')} · {tn('{{count}} booking', '{{count}} bookings', c.bookings)}
                     </small>
                   </div>
                 )}
@@ -780,7 +789,7 @@ export default function ProviderBookings() {
                     }));
                   }
                 }}
-                placeholder="e.g., Sarah Ben Ali"
+                placeholder={t('e.g., Sarah Ben Ali')}
                 className="w-full"
                 inputClassName="w-full"
               />
@@ -788,7 +797,7 @@ export default function ProviderBookings() {
           </div>
           <div className="col-12 md:col-6">
             <div className="field">
-              <label htmlFor="mb-client-phone" className="services-form-label">Client phone</label>
+              <label htmlFor="mb-client-phone" className="services-form-label">{t('Client phone')}</label>
               <InputText
                 id="mb-client-phone"
                 value={createForm.clientPhone}
@@ -800,12 +809,12 @@ export default function ProviderBookings() {
           </div>
           <div className="col-12">
             <div className="field">
-              <label htmlFor="mb-client-email" className="services-form-label">Client email</label>
+              <label htmlFor="mb-client-email" className="services-form-label">{t('Client email')}</label>
               <InputText
                 id="mb-client-email"
                 value={createForm.clientEmail}
                 onChange={(e) => setCreateForm((f) => ({ ...f, clientEmail: e.target.value }))}
-                placeholder="client@example.com"
+                placeholder={t('client@example.com')}
                 className="w-full"
               />
             </div>
@@ -813,7 +822,7 @@ export default function ProviderBookings() {
 
           <div className="col-12 md:col-6">
             <div className="field">
-              <label htmlFor="mb-date" className="services-form-label">Event date *</label>
+              <label htmlFor="mb-date" className="services-form-label">{t('Event date *')}</label>
               <Calendar
                 inputId="mb-date"
                 value={createForm.eventDate}
@@ -829,7 +838,7 @@ export default function ProviderBookings() {
           </div>
           <div className="col-6 md:col-3">
             <div className="field">
-              <label htmlFor="mb-start" className="services-form-label">Start time</label>
+              <label htmlFor="mb-start" className="services-form-label">{t('Start time')}</label>
               <Calendar
                 inputId="mb-start"
                 value={stringToTime(createForm.startTime)}
@@ -844,7 +853,7 @@ export default function ProviderBookings() {
           </div>
           <div className="col-6 md:col-3">
             <div className="field">
-              <label htmlFor="mb-end" className="services-form-label">End time</label>
+              <label htmlFor="mb-end" className="services-form-label">{t('End time')}</label>
               <Calendar
                 inputId="mb-end"
                 value={stringToTime(createForm.endTime)}
@@ -860,7 +869,7 @@ export default function ProviderBookings() {
 
           <div className="col-12 md:col-4">
             <div className="field">
-              <label htmlFor="mb-guests" className="services-form-label">Guests</label>
+              <label htmlFor="mb-guests" className="services-form-label">{t('Guests')}</label>
               <InputNumber
                 inputId="mb-guests"
                 value={createForm.guestCount}
@@ -872,7 +881,7 @@ export default function ProviderBookings() {
           </div>
           <div className="col-12 md:col-4">
             <div className="field">
-              <label htmlFor="mb-total" className="services-form-label">Agreed total (TND)</label>
+              <label htmlFor="mb-total" className="services-form-label">{t('Agreed total (TND)')}</label>
               <InputNumber
                 inputId="mb-total"
                 value={createForm.total}
@@ -885,16 +894,16 @@ export default function ProviderBookings() {
               />
               <small className="text-color-secondary">
                 {computedSubtotal != null && createForm.total == null
-                  ? 'Leave empty to use the listed price.'
+                  ? t('Leave empty to use the listed price.')
                   : computedSubtotal != null && createForm.total! < computedSubtotal
-                    ? `Discount of ${formatTND(computedSubtotal - createForm.total!)}`
+                    ? t('Discount of {{amount}}', { amount: formatTND(computedSubtotal - createForm.total!) })
                     : ''}
               </small>
             </div>
           </div>
           <div className="col-12 md:col-4">
             <div className="field">
-              <label htmlFor="mb-deposit" className="services-form-label">Deposit (TND)</label>
+              <label htmlFor="mb-deposit" className="services-form-label">{t('Deposit (TND)')}</label>
               <InputNumber
                 inputId="mb-deposit"
                 value={createForm.depositAmount}
@@ -920,14 +929,14 @@ export default function ProviderBookings() {
                   }))
                 }
               />
-              <label htmlFor="mb-paid-now">Payment received now (e.g. the deposit)</label>
+              <label htmlFor="mb-paid-now">{t('Payment received now (e.g. the deposit)')}</label>
             </div>
           </div>
           {createForm.paidNow && (
             <>
               <div className="col-12 md:col-6">
                 <div className="field">
-                  <label htmlFor="mb-paid-amount" className="services-form-label">Amount received (TND) *</label>
+                  <label htmlFor="mb-paid-amount" className="services-form-label">{t('Amount received (TND) *')}</label>
                   <InputNumber
                     inputId="mb-paid-amount"
                     value={createForm.paidNowAmount}
@@ -941,7 +950,7 @@ export default function ProviderBookings() {
               </div>
               <div className="col-12 md:col-6">
                 <div className="field">
-                  <label htmlFor="mb-paid-method" className="services-form-label">Method *</label>
+                  <label htmlFor="mb-paid-method" className="services-form-label">{t('Method *')}</label>
                   <Dropdown
                     inputId="mb-paid-method"
                     value={createForm.paidNowMethod}
@@ -956,14 +965,14 @@ export default function ProviderBookings() {
 
           <div className="col-12">
             <div className="field">
-              <label htmlFor="mb-notes" className="services-form-label">Notes</label>
+              <label htmlFor="mb-notes" className="services-form-label">{t('Notes')}</label>
               <InputTextarea
                 id="mb-notes"
                 value={createForm.notes}
                 onChange={(e) => setCreateForm((f) => ({ ...f, notes: e.target.value }))}
                 rows={3}
                 className="w-full"
-                placeholder="Internal notes about this booking..."
+                placeholder={t('Internal notes about this booking...')}
               />
             </div>
           </div>
@@ -972,16 +981,16 @@ export default function ProviderBookings() {
 
       {/* Reject / Cancel Dialog */}
       <Dialog
-        header={reasonDialog?.mode === 'cancel' ? 'Cancel booking' : 'Reject booking'}
+        header={reasonDialog?.mode === 'cancel' ? t('Cancel booking') : t('Reject booking')}
         visible={reasonDialog !== null}
         onHide={() => setReasonDialog(null)}
         style={{ width: '420px' }}
         breakpoints={{ '480px': '95vw' }}
         footer={
           <div className="flex justify-content-end gap-2">
-            <Button label="Back" className="p-button-text" onClick={() => setReasonDialog(null)} />
+            <Button label={t('Back')} className="p-button-text" onClick={() => setReasonDialog(null)} />
             <Button
-              label={reasonDialog?.mode === 'cancel' ? 'Cancel booking' : 'Reject booking'}
+              label={reasonDialog?.mode === 'cancel' ? t('Cancel booking') : t('Reject booking')}
               icon={reasonDialog?.mode === 'cancel' ? 'pi pi-ban' : 'pi pi-times'}
               className="p-button-danger"
               onClick={handleReasonSubmit}
@@ -992,8 +1001,8 @@ export default function ProviderBookings() {
       >
         <label htmlFor="reason" className="block text-color-secondary mb-3">
           {reasonDialog?.mode === 'cancel'
-            ? 'This booking is confirmed. Tell the client why it is cancelled (optional):'
-            : 'Tell the client why this request is rejected (optional):'}
+            ? t('This booking is confirmed. Tell the client why it is cancelled (optional):')
+            : t('Tell the client why this request is rejected (optional):')}
         </label>
         <InputTextarea
           id="reason"
@@ -1001,7 +1010,7 @@ export default function ProviderBookings() {
           onChange={(e) => setReason(e.target.value)}
           rows={3}
           className="w-full"
-          placeholder="e.g., Date no longer available"
+          placeholder={t('e.g., Date no longer available')}
         />
       </Dialog>
     </div>
@@ -1055,13 +1064,13 @@ function ProviderBookingDetails({
       <div className="booking-dialog-body">
         <div className="booking-dialog-section">
           <p className="booking-dialog-section-title">
-            <i className="pi pi-user" /> Client
+            <i className="pi pi-user" /> {t('Client')}
           </p>
           <div className="booking-dialog-info-grid">
             <div className="booking-dialog-info">
               <div className="booking-dialog-info-icon"><i className="pi pi-envelope" /></div>
               <div>
-                <span className="booking-dialog-info-label">Email</span>
+                <span className="booking-dialog-info-label">{t('Email')}</span>
                 <p className="booking-dialog-info-value" style={{ wordBreak: 'break-all', fontSize: '0.8125rem' }}>
                   {displayEmail || '—'}
                 </p>
@@ -1070,7 +1079,7 @@ function ProviderBookingDetails({
             <div className="booking-dialog-info">
               <div className="booking-dialog-info-icon"><i className="pi pi-phone" /></div>
               <div>
-                <span className="booking-dialog-info-label">Phone</span>
+                <span className="booking-dialog-info-label">{t('Phone')}</span>
                 <p className="booking-dialog-info-value">{displayPhone || '—'}</p>
               </div>
             </div>
@@ -1079,13 +1088,13 @@ function ProviderBookingDetails({
 
         <div className="booking-dialog-section">
           <p className="booking-dialog-section-title">
-            <i className="pi pi-calendar" /> Event
+            <i className="pi pi-calendar" /> {t('Event')}
           </p>
           <div className="booking-dialog-info-grid">
             <div className="booking-dialog-info">
               <div className="booking-dialog-info-icon"><i className="pi pi-calendar" /></div>
               <div>
-                <span className="booking-dialog-info-label">Event date</span>
+                <span className="booking-dialog-info-label">{t('Event date')}</span>
                 <p className="booking-dialog-info-value">
                   {formatDate(booking.eventDate, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })}
                   {booking.startTime && (
@@ -1101,7 +1110,7 @@ function ProviderBookingDetails({
               <div className="booking-dialog-info">
                 <div className="booking-dialog-info-icon"><i className="pi pi-users" /></div>
                 <div>
-                  <span className="booking-dialog-info-label">Guests</span>
+                  <span className="booking-dialog-info-label">{t('Guests')}</span>
                   <p className="booking-dialog-info-value">{booking.guestCount}</p>
                 </div>
               </div>
@@ -1109,16 +1118,16 @@ function ProviderBookingDetails({
             <div className="booking-dialog-info">
               <div className="booking-dialog-info-icon"><i className="pi pi-tag" /></div>
               <div>
-                <span className="booking-dialog-info-label">Source</span>
+                <span className="booking-dialog-info-label">{t('Source')}</span>
                 <p className="booking-dialog-info-value">
-                  {booking.source === 'saas' ? 'Added by you' : 'Marketplace'}
+                  {booking.source === 'saas' ? t('Added by you') : t('Marketplace')}
                 </p>
               </div>
             </div>
             <div className="booking-dialog-info">
               <div className="booking-dialog-info-icon"><i className="pi pi-clock" /></div>
               <div>
-                <span className="booking-dialog-info-label">Received</span>
+                <span className="booking-dialog-info-label">{t('Received')}</span>
                 <p className="booking-dialog-info-value">{formatDate(booking.createdAt)}</p>
               </div>
             </div>
@@ -1127,13 +1136,13 @@ function ProviderBookingDetails({
 
         <div className="booking-dialog-section">
           <p className="booking-dialog-section-title">
-            <i className="pi pi-wallet" /> Price
+            <i className="pi pi-wallet" /> {t('Price')}
           </p>
           <div className="booking-dialog-price">
             {addons.length > 0 && (
               <>
                 <div className="booking-dialog-price-row">
-                  <span>{booking.service?.name ?? 'Service'}</span>
+                  <span>{booking.service?.name ?? t('Service')}</span>
                   <span>{formatTND(subtotal - addons.reduce((sum, a) => sum + Number(a.price), 0))}</span>
                 </div>
                 {addons.map((addon) => (
@@ -1145,23 +1154,23 @@ function ProviderBookingDetails({
               </>
             )}
             <div className="booking-dialog-price-row">
-              <span>Subtotal</span>
+              <span>{t('Subtotal')}</span>
               <span>{formatTND(subtotal)}</span>
             </div>
             {discount > 0 && (
               <div className="booking-dialog-price-row booking-dialog-price-row--discount">
-                <span>Discount</span>
+                <span>{t('Discount')}</span>
                 <span>− {formatTND(discount)}</span>
               </div>
             )}
             {deposit > 0 && (
               <div className="booking-dialog-price-row">
-                <span>Deposit agreed</span>
+                <span>{t('Deposit agreed')}</span>
                 <span>{formatTND(deposit)}</span>
               </div>
             )}
             <div className="booking-dialog-price-row booking-dialog-price-row--total">
-              <span>Total</span>
+              <span>{t('Total')}</span>
               <span>{formatTND(total)}</span>
             </div>
           </div>
@@ -1169,7 +1178,7 @@ function ProviderBookingDetails({
 
         <div className="booking-dialog-section">
           <p className="booking-dialog-section-title">
-            <i className="pi pi-money-bill" /> Payments
+            <i className="pi pi-money-bill" /> {t('Payments')}
           </p>
           <BookingPayments
             bookingId={booking.id}
@@ -1182,7 +1191,7 @@ function ProviderBookingDetails({
         {booking.status === BookingStatus.CANCELLED && booking.cancellationReason && (
           <div className="booking-dialog-alert">
             <span className="booking-dialog-alert-label">
-              Cancelled by {booking.cancelledBy ?? 'unknown'}
+              {t('Cancelled by')} {booking.cancelledBy ?? 'unknown'}
             </span>
             <p className="booking-dialog-alert-text">{booking.cancellationReason}</p>
           </div>
@@ -1190,7 +1199,7 @@ function ProviderBookingDetails({
 
         {booking.notes && (
           <div className="booking-dialog-alert">
-            <span className="booking-dialog-alert-label">Notes</span>
+            <span className="booking-dialog-alert-label">{t('Notes')}</span>
             <p className="booking-dialog-alert-text">{booking.notes}</p>
           </div>
         )}

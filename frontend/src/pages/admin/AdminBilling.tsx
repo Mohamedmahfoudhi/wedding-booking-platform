@@ -17,27 +17,28 @@ import { adminBillingApi } from '../../api/client';
 import { BillingSettings, SubscriptionPlan, VendorInvoice } from '../../types';
 import { formatDate, formatTND, toLocalDateString } from '../../utils/format';
 import { apiErrorMessage } from '../../utils/bookingStatus';
+import { t, tn } from '../../i18n';
 
 const PAGE_SIZE = 20;
 
 const STATUS_OPTIONS = [
-  { label: 'To be paid', value: 'pending' },
-  { label: 'Paid', value: 'paid' },
-  { label: 'Cancelled', value: 'cancelled' },
-  { label: 'All', value: '' },
+  { label: t('To be paid'), value: 'pending' },
+  { label: t('Paid'), value: 'paid' },
+  { label: t('Cancelled'), value: 'cancelled' },
+  { label: t('All'), value: '' },
 ];
 
 const STATUS_TAG: Record<string, { label: string; severity: 'warning' | 'success' | 'secondary' }> = {
-  pending: { label: 'To be paid', severity: 'warning' },
-  paid: { label: 'Paid', severity: 'success' },
-  cancelled: { label: 'Cancelled', severity: 'secondary' },
+  pending: { label: t('To be paid'), severity: 'warning' },
+  paid: { label: t('Paid'), severity: 'success' },
+  cancelled: { label: t('Cancelled'), severity: 'secondary' },
 };
 
 const METHOD_OPTIONS = [
-  { label: 'Bank transfer', value: 'bank_transfer' },
-  { label: 'Cash', value: 'cash' },
-  { label: 'Cheque', value: 'cheque' },
-  { label: 'Card (terminal)', value: 'card_terminal' },
+  { label: t('Bank transfer'), value: 'bank_transfer' },
+  { label: t('Cash'), value: 'cash' },
+  { label: t('Cheque'), value: 'cheque' },
+  { label: t('Card (terminal)'), value: 'card_terminal' },
 ];
 
 interface Summary {
@@ -66,7 +67,7 @@ export default function AdminBilling() {
   const [settings, setSettings] = useState<BillingSettings | null>(null);
 
   const notifyError = (error: unknown, fallback: string) =>
-    toast.current?.show({ severity: 'error', summary: 'Error', detail: apiErrorMessage(error, fallback) });
+    toast.current?.show({ severity: 'error', summary: t('Error'), detail: apiErrorMessage(error, fallback) });
 
   const loadSummary = useCallback(async () => {
     try {
@@ -84,7 +85,7 @@ export default function AdminBilling() {
       setInvoices(response.data.data?.invoices || []);
       setTotal(response.data.data?.meta?.total ?? 0);
     } catch (error) {
-      notifyError(error, 'Failed to load invoices');
+      notifyError(error, t('Failed to load invoices'));
     } finally {
       setLoading(false);
     }
@@ -99,7 +100,7 @@ export default function AdminBilling() {
       setPlans(plansRes.data.data?.plans || []);
       setSettings(settingsRes.data.data?.settings ?? null);
     } catch (error) {
-      notifyError(error, 'Failed to load plans');
+      notifyError(error, t('Failed to load plans'));
     }
   }, []);
 
@@ -128,14 +129,14 @@ export default function AdminBilling() {
       });
       toast.current?.show({
         severity: 'success',
-        summary: 'Marked as paid',
-        detail: `${payTarget.number} is paid and the vendor has been notified.`,
+        summary: t('Marked as paid'),
+        detail: t('{{number}} is paid and the vendor has been notified.', { number: payTarget.number }),
       });
       setPayTarget(null);
       loadInvoices();
       loadSummary();
     } catch (error) {
-      notifyError(error, 'Could not mark the invoice as paid');
+      notifyError(error, t('Could not mark the invoice as paid'));
     } finally {
       setSaving(false);
     }
@@ -143,18 +144,18 @@ export default function AdminBilling() {
 
   const cancelInvoice = (invoice: VendorInvoice) =>
     confirmDialog({
-      header: 'Cancel invoice',
-      message: `Cancel ${invoice.number} for ${invoice.provider?.businessName ?? 'this vendor'}?`,
+      header: t('Cancel invoice'),
+      message: t('Cancel {{number}} for {{vendor}}?', { number: invoice.number, vendor: invoice.provider?.businessName ?? t('this vendor') }),
       icon: 'pi pi-exclamation-triangle',
       acceptClassName: 'p-button-danger',
       accept: async () => {
         try {
           await adminBillingApi.cancelInvoice(invoice.id);
-          toast.current?.show({ severity: 'success', summary: 'Invoice cancelled' });
+          toast.current?.show({ severity: 'success', summary: t('Invoice cancelled') });
           loadInvoices();
           loadSummary();
         } catch (error) {
-          notifyError(error, 'Could not cancel the invoice');
+          notifyError(error, t('Could not cancel the invoice'));
         }
       },
     });
@@ -172,10 +173,10 @@ export default function AdminBilling() {
         searchBoost: plan.searchBoost,
         isActive: plan.isActive,
       });
-      toast.current?.show({ severity: 'success', summary: 'Plan saved', detail: plan.name });
+      toast.current?.show({ severity: 'success', summary: t('Plan saved'), detail: plan.name });
       loadPlansAndSettings();
     } catch (error) {
-      notifyError(error, 'Could not save the plan');
+      notifyError(error, t('Could not save the plan'));
     }
   };
 
@@ -187,16 +188,16 @@ export default function AdminBilling() {
         featuredSlots: Number(settings.featuredSlots),
         paymentInstructions: settings.paymentInstructions,
       });
-      toast.current?.show({ severity: 'success', summary: 'Settings saved' });
+      toast.current?.show({ severity: 'success', summary: t('Settings saved') });
     } catch (error) {
-      notifyError(error, 'Could not save settings');
+      notifyError(error, t('Could not save settings'));
     }
   };
 
   const activePlansText = summary
     ? Object.entries(summary.activeSubscriptions)
         .map(([code, count]) => `${count} ${plans.find((p) => p.code === code)?.name ?? code}`)
-        .join(' · ') || 'None yet'
+        .join(' · ') || t('None yet')
     : '–';
 
   return (
@@ -209,27 +210,30 @@ export default function AdminBilling() {
           <div className="dashboard-stat">
             <div className="dashboard-stat-icon dashboard-stat-icon--green"><i className="pi pi-wallet" /></div>
             <div>
-              <p className="dashboard-stat-label">Vendor revenue this month</p>
+              <p className="dashboard-stat-label">{t('Vendor revenue this month')}</p>
               <p className="dashboard-stat-value">{summary ? formatTND(summary.revenueThisMonth) : '–'}</p>
             </div>
           </div>
         </div>
-        <div className="col-12 md:col-4">
+        <div className="col-6 md:col-4">
           <div className="dashboard-stat">
             <div className="dashboard-stat-icon dashboard-stat-icon--amber"><i className="pi pi-clock" /></div>
             <div>
-              <p className="dashboard-stat-label">Invoices to be paid</p>
-              <p className="dashboard-stat-value">
-                {summary ? `${summary.pendingInvoices} · ${formatTND(summary.pendingAmount)}` : '–'}
-              </p>
+              <p className="dashboard-stat-label">{t('Invoices to be paid')}</p>
+              <p className="dashboard-stat-value">{summary ? formatTND(summary.pendingAmount) : '–'}</p>
+              {summary && (
+                <small className="text-color-secondary">
+                  {tn('{{count}} invoice', '{{count}} invoices', summary.pendingInvoices)}
+                </small>
+              )}
             </div>
           </div>
         </div>
-        <div className="col-12 md:col-4">
+        <div className="col-6 md:col-4">
           <div className="dashboard-stat">
             <div className="dashboard-stat-icon dashboard-stat-icon--blue"><i className="pi pi-star" /></div>
             <div>
-              <p className="dashboard-stat-label">Active paid plans</p>
+              <p className="dashboard-stat-label">{t('Active paid plans')}</p>
               <p className="dashboard-stat-value text-lg">{activePlansText}</p>
             </div>
           </div>
@@ -238,7 +242,7 @@ export default function AdminBilling() {
 
       <div className="dashboard-panel">
         <TabView>
-          <TabPanel header="Invoices">
+          <TabPanel header={t('Invoices')}>
             <div className="flex justify-content-between align-items-center mb-3 gap-2">
               <Dropdown
                 value={status}
@@ -247,10 +251,10 @@ export default function AdminBilling() {
                   setStatus(e.value);
                   setFirst(0);
                 }}
-                aria-label="Filter invoices by status"
+                aria-label={t('Filter invoices by status')}
               />
               <span className="text-sm text-color-secondary">
-                {status === 'pending' ? 'Oldest first' : 'Newest first'}
+                {status === 'pending' ? t('Oldest first') : t('Newest first')}
               </span>
             </div>
             <DataTable
@@ -262,16 +266,16 @@ export default function AdminBilling() {
               totalRecords={total}
               onPage={(e: DataTablePageEvent) => setFirst(e.first)}
               loading={loading}
-              responsiveLayout="scroll"
-              emptyMessage={status === 'pending' ? 'No invoices waiting for payment.' : 'No invoices.'}
+              responsiveLayout="stack" breakpoint="767.98px"
+              emptyMessage={status === 'pending' ? t('No invoices waiting for payment.') : t('No invoices.')}
             >
-              <Column field="number" header="Invoice" />
-              <Column header="Vendor" body={(i: VendorInvoice) => i.provider?.businessName ?? '—'} />
-              <Column field="description" header="Description" />
-              <Column header="Amount" body={(i: VendorInvoice) => <strong>{formatTND(i.amount)}</strong>} />
-              <Column header="Created" body={(i: VendorInvoice) => formatDate(i.createdAt)} />
+              <Column field="number" header={t('Invoice')} />
+              <Column header={t('Vendor')} body={(i: VendorInvoice) => i.provider?.businessName ?? '—'} />
+              <Column field="description" header={t('Description')} />
+              <Column header={t('Amount')} body={(i: VendorInvoice) => <strong>{formatTND(i.amount)}</strong>} />
+              <Column header={t('Created')} body={(i: VendorInvoice) => formatDate(i.createdAt)} />
               <Column
-                header="Status"
+                header={t('Status')}
                 body={(i: VendorInvoice) => (
                   <div className="flex flex-column gap-1">
                     <Tag value={STATUS_TAG[i.status]?.label ?? i.status} severity={STATUS_TAG[i.status]?.severity} />
@@ -288,12 +292,12 @@ export default function AdminBilling() {
                 body={(i: VendorInvoice) =>
                   i.status === 'pending' && (
                     <div className="flex gap-1 justify-content-end">
-                      <Button label="Mark paid" icon="pi pi-check" className="p-button-sm" onClick={() => openMarkPaid(i)} />
+                      <Button label={t('Mark paid')} icon="pi pi-check" className="p-button-sm" onClick={() => openMarkPaid(i)} />
                       <Button
                         icon="pi pi-times"
                         className="p-button-sm p-button-text p-button-danger"
-                        aria-label="Cancel invoice"
-                        tooltip="Cancel invoice"
+                        aria-label={t('Cancel invoice')}
+                        tooltip={t('Cancel invoice')}
                         tooltipOptions={{ position: 'left' }}
                         onClick={() => cancelInvoice(i)}
                       />
@@ -304,25 +308,24 @@ export default function AdminBilling() {
             </DataTable>
           </TabPanel>
 
-          <TabPanel header="Plans">
+          <TabPanel header={t('Plans')}>
             <p className="text-sm text-color-secondary mt-0">
-              Leave a limit empty for unlimited. Changes apply to everyone on the plan right away.
-              Search boost: 0 = normal, higher = listed earlier in default search.
+              {t('Leave a limit empty for unlimited. Changes apply to everyone on the plan right away. Search boost: 0 = normal, higher = listed earlier in default search.')}
             </p>
-            <DataTable value={plans} dataKey="code" responsiveLayout="scroll">
+            <DataTable value={plans} dataKey="code" responsiveLayout="stack" breakpoint="767.98px">
               <Column
-                header="Name"
+                header={t('Name')}
                 body={(p: SubscriptionPlan) => (
                   <InputText
                     value={p.name}
                     onChange={(e) => updatePlanField(p.code, 'name', e.target.value)}
-                    aria-label={`${p.code} plan name`}
+                    aria-label={t('{{plan}} plan name', { plan: p.code })}
                     className="w-8rem"
                   />
                 )}
               />
               <Column
-                header="Price / month (TND)"
+                header={t('Price / month (TND)')}
                 body={(p: SubscriptionPlan) => (
                   <InputNumber
                     value={Number(p.priceMonthly)}
@@ -330,38 +333,38 @@ export default function AdminBilling() {
                     min={0}
                     maxFractionDigits={3}
                     inputClassName="w-6rem"
-                    aria-label={`${p.name} price per month`}
+                    aria-label={t('{{plan}} price per month', { plan: p.name })}
                   />
                 )}
               />
               <Column
-                header="Services"
+                header={t('Services')}
                 body={(p: SubscriptionPlan) => (
                   <InputNumber
                     value={p.maxServices}
                     onValueChange={(e) => updatePlanField(p.code, 'maxServices', e.value ?? null)}
                     min={1}
-                    placeholder="Unlimited"
+                    placeholder={t('Unlimited')}
                     inputClassName="w-6rem"
-                    aria-label={`${p.name} maximum services`}
+                    aria-label={t('{{plan}} maximum services', { plan: p.name })}
                   />
                 )}
               />
               <Column
-                header="Photos / service"
+                header={t('Photos / service')}
                 body={(p: SubscriptionPlan) => (
                   <InputNumber
                     value={p.maxPhotosPerService}
                     onValueChange={(e) => updatePlanField(p.code, 'maxPhotosPerService', e.value ?? null)}
                     min={1}
-                    placeholder="Unlimited"
+                    placeholder={t('Unlimited')}
                     inputClassName="w-6rem"
-                    aria-label={`${p.name} maximum photos per service`}
+                    aria-label={t('{{plan}} maximum photos per service', { plan: p.name })}
                   />
                 )}
               />
               <Column
-                header="Search boost"
+                header={t('Search boost')}
                 body={(p: SubscriptionPlan) => (
                   <InputNumber
                     value={p.searchBoost}
@@ -369,30 +372,30 @@ export default function AdminBilling() {
                     min={0}
                     max={10}
                     inputClassName="w-4rem"
-                    aria-label={`${p.name} search boost`}
+                    aria-label={t('{{plan}} search boost', { plan: p.name })}
                   />
                 )}
               />
               <Column
-                header="On sale"
+                header={t('On sale')}
                 body={(p: SubscriptionPlan) => (
                   <InputSwitch
                     checked={p.isActive}
                     disabled={p.code === 'free'}
                     onChange={(e) => updatePlanField(p.code, 'isActive', e.value)}
-                    aria-label={`${p.name} on sale`}
+                    aria-label={t('{{plan}} on sale', { plan: p.name })}
                   />
                 )}
               />
-              <Column body={(p: SubscriptionPlan) => <Button label="Save" className="p-button-sm" onClick={() => savePlan(p)} />} />
+              <Column body={(p: SubscriptionPlan) => <Button label={t('Save')} className="p-button-sm" onClick={() => savePlan(p)} />} />
             </DataTable>
           </TabPanel>
 
-          <TabPanel header="Settings">
+          <TabPanel header={t('Settings')}>
             {settings && (
               <div className="grid formgrid" style={{ maxWidth: 640 }}>
                 <div className="col-12 md:col-6 field">
-                  <label htmlFor="weekly-price" className="services-form-label">Featured placement, price per week (TND)</label>
+                  <label htmlFor="weekly-price" className="services-form-label">{t('Featured placement, price per week (TND)')}</label>
                   <InputNumber
                     inputId="weekly-price"
                     value={Number(settings.featuredWeeklyPrice)}
@@ -403,7 +406,7 @@ export default function AdminBilling() {
                   />
                 </div>
                 <div className="col-12 md:col-6 field">
-                  <label htmlFor="slots" className="services-form-label">Featured slots at the same time</label>
+                  <label htmlFor="slots" className="services-form-label">{t('Featured slots at the same time')}</label>
                   <InputNumber
                     inputId="slots"
                     value={Number(settings.featuredSlots)}
@@ -415,18 +418,18 @@ export default function AdminBilling() {
                   />
                 </div>
                 <div className="col-12 field">
-                  <label htmlFor="instructions" className="services-form-label">Payment instructions shown to vendors</label>
+                  <label htmlFor="instructions" className="services-form-label">{t('Payment instructions shown to vendors')}</label>
                   <InputTextarea
                     id="instructions"
                     value={settings.paymentInstructions}
                     onChange={(e) => setSettings((s) => (s ? { ...s, paymentInstructions: e.target.value } : s))}
                     rows={5}
                     className="w-full"
-                    placeholder="Bank, RIB, and where to pay in cash"
+                    placeholder={t('Bank, RIB, and where to pay in cash')}
                   />
                 </div>
                 <div className="col-12">
-                  <Button label="Save settings" icon="pi pi-check" onClick={saveSettings} />
+                  <Button label={t('Save settings')} icon="pi pi-check" onClick={saveSettings} />
                 </div>
               </div>
             )}
@@ -435,15 +438,15 @@ export default function AdminBilling() {
       </div>
 
       <Dialog
-        header={payTarget ? `Mark ${payTarget.number} as paid` : ''}
+        header={payTarget ? t('Mark {{number}} as paid', { number: payTarget.number }) : ''}
         visible={payTarget !== null}
         onHide={() => setPayTarget(null)}
         style={{ width: '440px' }}
         breakpoints={{ '480px': '95vw' }}
         footer={
           <div className="flex justify-content-end gap-2">
-            <Button label="Back" className="p-button-text" onClick={() => setPayTarget(null)} />
-            <Button label="Confirm payment" icon="pi pi-check" onClick={markPaid} loading={saving} />
+            <Button label={t('Back')} className="p-button-text" onClick={() => setPayTarget(null)} />
+            <Button label={t('Confirm payment')} icon="pi pi-check" onClick={markPaid} loading={saving} />
           </div>
         }
       >
@@ -458,7 +461,7 @@ export default function AdminBilling() {
               <strong>{formatTND(payTarget.amount)}</strong>
             </div>
             <div>
-              <label htmlFor="pay-method" className="services-form-label">Paid by</label>
+              <label htmlFor="pay-method" className="services-form-label">{t('Paid by')}</label>
               <Dropdown
                 inputId="pay-method"
                 value={payForm.method}
@@ -468,17 +471,17 @@ export default function AdminBilling() {
               />
             </div>
             <div>
-              <label htmlFor="pay-ref" className="services-form-label">Reference</label>
+              <label htmlFor="pay-ref" className="services-form-label">{t('Reference')}</label>
               <InputText
                 id="pay-ref"
                 value={payForm.reference}
                 onChange={(e) => setPayForm((f) => ({ ...f, reference: e.target.value }))}
-                placeholder="Transfer or receipt reference"
+                placeholder={t('Transfer or receipt reference')}
                 className="w-full"
               />
             </div>
             <div>
-              <label htmlFor="pay-date" className="services-form-label">Received on</label>
+              <label htmlFor="pay-date" className="services-form-label">{t('Received on')}</label>
               <Calendar
                 inputId="pay-date"
                 value={payForm.paidAt}
@@ -491,8 +494,8 @@ export default function AdminBilling() {
             </div>
             <p className="text-sm text-color-secondary m-0">
               {payTarget.kind === 'subscription'
-                ? 'The plan is activated (or extended) immediately and the vendor is notified.'
-                : `The service is featured from ${payTarget.startsOn} to ${payTarget.endsOn}.`}
+                ? t('The plan is activated (or extended) immediately and the vendor is notified.')
+                : t('The service is featured from {{start}} to {{end}}.', { start: formatDate(payTarget.startsOn), end: formatDate(payTarget.endsOn) })}
             </p>
           </div>
         )}

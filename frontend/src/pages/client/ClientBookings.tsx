@@ -657,7 +657,7 @@ function BookingTable({
   }
 
   return (
-    <DataTable value={bookings} responsiveLayout="scroll" paginator rows={10}>
+    <DataTable value={bookings} responsiveLayout="stack" breakpoint="767.98px" paginator rows={10}>
       <Column header={t('Service')} body={serviceTemplate} />
       <Column field="eventDate" header={t('Event Date')} body={dateTemplate} sortable />
       <Column field="status" header={t('Status')} body={statusTemplate} />

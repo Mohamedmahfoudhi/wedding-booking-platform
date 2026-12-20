@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import '../pg-utc';
 import { config } from 'dotenv';
 import * as bcrypt from 'bcrypt';
 import { Category } from '../entities/category.entity';

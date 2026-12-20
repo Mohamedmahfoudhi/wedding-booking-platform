@@ -9,7 +9,7 @@ import { useAppSelector } from '../../store/hooks';
 import { useChatSocket } from '../../hooks/useChatSocket';
 import { formatDate } from '../../utils/format';
 import { Conversation, Message } from '../../types';
-import { t, tn } from '../../i18n';
+import { t, tn, localeTag } from '../../i18n';
 
 export default function ClientMessages() {
   const [searchParams] = useSearchParams();
@@ -19,6 +19,12 @@ export default function ClientMessages() {
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
+  // Phones show the list or the thread, not both; this tracks which.
+  const [threadOpen, setThreadOpen] = useState(false);
+  const openConversation = (conversation: Conversation) => {
+    setSelectedConversation(conversation);
+    setThreadOpen(true);
+  };
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState('');
   const [loading, setLoading] = useState(true);
@@ -46,7 +52,7 @@ export default function ClientMessages() {
     const serviceId = searchParams.get('service') ?? undefined;
     const existing = conversations.find((c) => c.provider?.id === providerId);
     if (existing) {
-      setSelectedConversation(existing);
+      openConversation(existing);
     } else {
       startNewConversation(providerId, serviceId);
     }
@@ -146,7 +152,7 @@ export default function ClientMessages() {
         response.data.data?.conversation;
       if (!newConversation) return;
       setConversations((prev) => [newConversation, ...prev]);
-      setSelectedConversation(newConversation);
+      openConversation(newConversation);
     } catch (error) {
       console.error('Failed to start conversation', error);
     }
@@ -180,7 +186,7 @@ export default function ClientMessages() {
   };
 
   const formatTime = (date: string) =>
-    new Date(date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    new Date(date).toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
   const formatDay = (date: string) => {
     const d = new Date(date);
@@ -189,7 +195,7 @@ export default function ClientMessages() {
     const yesterday = new Date(today);
     yesterday.setDate(yesterday.getDate() - 1);
     if (d.toDateString() === yesterday.toDateString()) return t('Yesterday');
-    return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+    return d.toLocaleDateString(localeTag(), { weekday: 'short', month: 'short', day: 'numeric' });
   };
 
   const getOtherParticipantDisplay = (conversation: Conversation) => {
@@ -258,7 +264,7 @@ export default function ClientMessages() {
       </div>
 
       <div className="container py-4 dashboard-content">
-        <div className="messages-shell">
+        <div className={`messages-shell ${threadOpen ? 'is-thread-open' : ''}`}>
           <aside className="messages-list">
             <div className="messages-list-head">
               <h3>{t('Conversations')}</h3>
@@ -277,11 +283,11 @@ export default function ClientMessages() {
                     <div
                       key={conversation.id}
                       className={`conversation-item ${isSelected ? 'conversation-item--active' : ''}`}
-                      onClick={() => setSelectedConversation(conversation)}
+                      onClick={() => openConversation(conversation)}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
-                          setSelectedConversation(conversation);
+                          openConversation(conversation);
                         }
                       }}
                       role="button"
@@ -314,6 +320,12 @@ export default function ClientMessages() {
             {selectedConversation ? (
               <>
                 <div className="chat-head">
+                  <Button
+                    icon="pi pi-arrow-left"
+                    className="p-button-text p-button-rounded messages-back"
+                    onClick={() => setThreadOpen(false)}
+                    aria-label={t('Back to conversations')}
+                  />
                   <div className="conversation-avatar">
                     {getOtherParticipantDisplay(selectedConversation).initial}
                   </div>

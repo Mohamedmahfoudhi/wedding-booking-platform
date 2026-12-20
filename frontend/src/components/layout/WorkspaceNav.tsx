@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import { isNavItemActive, WorkspaceNavItem } from './navItems';
+import { t } from '../../i18n';
 
 /**
  * Sidebar navigation for the provider and admin workspaces, used both in the
@@ -19,7 +20,7 @@ export default function WorkspaceNav({
   const { pathname } = useLocation();
 
   return (
-    <nav aria-label="Workspace">
+    <nav aria-label={t('Workspace')}>
       <ul className="sidebar-nav">
         {items.map((item) => {
           const active = isNavItemActive(item, pathname, rootPath);

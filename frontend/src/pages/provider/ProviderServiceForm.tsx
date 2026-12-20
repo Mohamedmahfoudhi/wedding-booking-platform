@@ -12,16 +12,17 @@ import { providerServicesApi, categoriesApi, uploadApi } from '../../api/client'
 import { formatTND } from '../../utils/format';
 import { Category, PriceType, ServicePackage } from '../../types';
 import { PRICE_TYPE_OPTIONS, priceLabel } from '../../utils/pricing';
+import { t } from '../../i18n';
 
 const locations = [
-  { label: 'Tunis', value: 'Tunis' },
-  { label: 'Sousse', value: 'Sousse' },
-  { label: 'Sfax', value: 'Sfax' },
-  { label: 'Monastir', value: 'Monastir' },
-  { label: 'Bizerte', value: 'Bizerte' },
-  { label: 'Nabeul', value: 'Nabeul' },
-  { label: 'Hammamet', value: 'Hammamet' },
-  { label: 'Djerba', value: 'Djerba' },
+  { label: t('Tunis'), value: t('Tunis') },
+  { label: t('Sousse'), value: t('Sousse') },
+  { label: t('Sfax'), value: t('Sfax') },
+  { label: t('Monastir'), value: t('Monastir') },
+  { label: t('Bizerte'), value: t('Bizerte') },
+  { label: t('Nabeul'), value: t('Nabeul') },
+  { label: t('Hammamet'), value: t('Hammamet') },
+  { label: t('Djerba'), value: t('Djerba') },
 ];
 
 interface FormData {
@@ -101,8 +102,8 @@ export default function ProviderServiceForm() {
       console.error('Failed to load service', error);
       toast.current?.show({
         severity: 'error',
-        summary: 'Error',
-        detail: 'Failed to load service',
+        summary: t('Error'),
+        detail: t('Failed to load service'),
       });
       navigate('/provider/services');
     } finally {
@@ -129,15 +130,15 @@ export default function ProviderServiceForm() {
       }));
       toast.current?.show({
         severity: 'success',
-        summary: 'Uploaded',
-        detail: 'Images uploaded successfully',
+        summary: t('Uploaded'),
+        detail: t('Images uploaded successfully'),
       });
       fileUploadRef.current?.clear();
     } catch (error) {
       toast.current?.show({
         severity: 'error',
-        summary: 'Error',
-        detail: 'Failed to upload images',
+        summary: t('Error'),
+        detail: t('Failed to upload images'),
       });
     }
   };
@@ -180,8 +181,8 @@ export default function ProviderServiceForm() {
     if (!formData.name || !formData.description || !formData.categoryId || priceMissing || !formData.location) {
       toast.current?.show({
         severity: 'warn',
-        summary: 'Validation Error',
-        detail: 'Please fill in all required fields',
+        summary: t('Validation Error'),
+        detail: t('Please fill in all required fields'),
       });
       return false;
     }
@@ -215,15 +216,15 @@ export default function ProviderServiceForm() {
         await providerServicesApi.update(id!, payload);
         toast.current?.show({
           severity: 'success',
-          summary: 'Updated',
-          detail: 'Service updated successfully',
+          summary: t('Updated'),
+          detail: t('Service updated successfully'),
         });
       } else {
         await providerServicesApi.create(payload);
         toast.current?.show({
           severity: 'success',
-          summary: 'Created',
-          detail: 'Service created successfully',
+          summary: t('Created'),
+          detail: t('Service created successfully'),
         });
       }
 
@@ -232,10 +233,10 @@ export default function ProviderServiceForm() {
       console.error('Service creation error:', error.response?.data || error);
       const message = error.response?.data?.message
         || error.response?.data?.data?.message
-        || 'Failed to save service';
+        || t('Failed to save service');
       toast.current?.show({
         severity: 'error',
-        summary: 'Error',
+        summary: t('Error'),
         detail: message,
       });
     } finally {
@@ -296,21 +297,21 @@ export default function ProviderServiceForm() {
             onClick={() => navigate('/provider/services')}
           >
             <i className="pi pi-arrow-left" />
-            <span>Back to services</span>
+            <span>{t('Back to services')}</span>
           </button>
           <h2 className="services-form-title">
-            {isEdit ? 'Edit Service' : 'Create New Service'}
+            {isEdit ? t('Edit Service') : t('Create New Service')}
           </h2>
           <p className="services-form-subtitle">
             {isEdit
-              ? 'Update your listing details, media, and packages.'
-              : 'Fill in the details below to publish a new service to the marketplace.'}
+              ? t('Update your listing details, media, and packages.')
+              : t('Fill in the details below to publish a new service to the marketplace.')}
           </p>
         </div>
 
         <div className="services-form-progress">
           <div className="services-form-progress-label">
-            <span>Completion</span>
+            <span>{t('Completion')}</span>
             <strong>{completion.percent}%</strong>
           </div>
           <div className="services-form-progress-bar">
@@ -320,7 +321,7 @@ export default function ProviderServiceForm() {
             />
           </div>
           <span className="services-form-progress-note">
-            {completion.done} of {completion.total} required fields complete
+            {t('{{done}} of {{total}} required fields complete', { done: completion.done, total: completion.total })}
           </span>
         </div>
       </div>
@@ -329,39 +330,39 @@ export default function ProviderServiceForm() {
         <div className="col-12 lg:col-8">
           {/* Basic Information */}
           <div className="services-form-card">
-            {sectionHeader('pi pi-info-circle', 'Basic Information', 'Introduce your service to customers.')}
+            {sectionHeader('pi pi-info-circle', t('Basic Information'), t('Introduce your service to customers.'))}
 
             <div className="field">
               <label htmlFor="name" className="services-form-label">
-                Service Name {REQUIRED}
+                {t('Service Name')} {REQUIRED}
               </label>
               <InputText
                 id="name"
                 value={formData.name}
                 onChange={(e) => handleChange('name', e.target.value)}
-                placeholder="e.g., Premium Wedding Photography Package"
+                placeholder={t('e.g., Premium Wedding Photography Package')}
                 className="w-full"
               />
               <small className="services-form-help">
-                Give your service a clear, memorable name.
+                {t('Give your service a clear, memorable name.')}
               </small>
             </div>
 
             <div className="field">
               <label htmlFor="description" className="services-form-label">
-                Description {REQUIRED}
+                {t('Description')} {REQUIRED}
               </label>
               <InputTextarea
                 id="description"
                 value={formData.description}
                 onChange={(e) => handleChange('description', e.target.value)}
-                placeholder="Describe what makes your service unique — what's included, your experience, and why couples should book with you..."
+                placeholder={t("Describe what makes your service unique — what's included, your experience, and why couples should book with you...")}
                 rows={6}
                 className="w-full"
                 autoResize
               />
               <small className="services-form-help">
-                {formData.description.length} characters — aim for at least 100.
+                {t('{{count}} characters — aim for at least 100.', { count: formData.description.length })}
               </small>
             </div>
 
@@ -369,14 +370,14 @@ export default function ProviderServiceForm() {
               <div className="col-12 md:col-6">
                 <div className="field">
                   <label htmlFor="category" className="services-form-label">
-                    Category {REQUIRED}
+                    {t('Category')} {REQUIRED}
                   </label>
                   <Dropdown
                     id="category"
                     value={formData.categoryId}
                     onChange={(e) => handleChange('categoryId', e.value)}
                     options={categories.map((c) => ({ label: c.name, value: c.id }))}
-                    placeholder="Select category"
+                    placeholder={t('Select category')}
                     className="w-full"
                   />
                 </div>
@@ -384,14 +385,14 @@ export default function ProviderServiceForm() {
               <div className="col-12 md:col-6">
                 <div className="field">
                   <label htmlFor="location" className="services-form-label">
-                    Location {REQUIRED}
+                    {t('Location')} {REQUIRED}
                   </label>
                   <Dropdown
                     id="location"
                     value={formData.location}
                     onChange={(e) => handleChange('location', e.value)}
                     options={locations}
-                    placeholder="Select city"
+                    placeholder={t('Select city')}
                     className="w-full"
                   />
                 </div>
@@ -401,9 +402,9 @@ export default function ProviderServiceForm() {
 
           {/* Pricing */}
           <div className="services-form-card">
-            {sectionHeader('pi pi-tag', 'Pricing', 'Set the base price for your service.')}
+            {sectionHeader('pi pi-tag', t('Pricing'), t('Set the base price for your service.'))}
             <div className="field">
-              <label htmlFor="priceType" className="services-form-label">How you charge</label>
+              <label htmlFor="priceType" className="services-form-label">{t('How you charge')}</label>
               <Dropdown
                 inputId="priceType"
                 value={formData.priceType}
@@ -415,12 +416,12 @@ export default function ProviderServiceForm() {
             <div className="field">
               <label htmlFor="basePrice" className="services-form-label">
                 {formData.priceType === PriceType.HOURLY
-                  ? 'Price per hour (TND)'
+                  ? t('Price per hour (TND)')
                   : formData.priceType === PriceType.DAILY
-                    ? 'Price per day (TND)'
+                    ? t('Price per day (TND)')
                     : formData.priceType === PriceType.CUSTOM
-                      ? 'Starting price (TND, optional)'
-                      : 'Base Price (TND)'}{' '}
+                      ? t('Starting price (TND, optional)')
+                      : t('Base Price (TND)')}{' '}
                 {formData.priceType !== PriceType.CUSTOM && REQUIRED}
               </label>
               <InputNumber
@@ -434,34 +435,34 @@ export default function ProviderServiceForm() {
                 placeholder="0"
               />
               <small className="services-form-help">
-                Couples see: <strong>{priceLabel(formData)}</strong>. Add packages below for upgrade options.
+                {t('Couples see:')} <strong>{priceLabel(formData)}</strong>. {t('Add packages below for upgrade options.')}
               </small>
             </div>
             <div className="grid formgrid">
               <div className="col-12 md:col-4 field">
-                <label htmlFor="capacityMin" className="services-form-label">Minimum guests</label>
+                <label htmlFor="capacityMin" className="services-form-label">{t('Minimum guests')}</label>
                 <InputNumber
                   inputId="capacityMin"
                   value={formData.capacityMin}
                   onValueChange={(e) => handleChange('capacityMin', e.value ?? null)}
                   min={1}
                   className="w-full"
-                  placeholder="No minimum"
+                  placeholder={t('No minimum')}
                 />
               </div>
               <div className="col-12 md:col-4 field">
-                <label htmlFor="capacityMax" className="services-form-label">Maximum guests</label>
+                <label htmlFor="capacityMax" className="services-form-label">{t('Maximum guests')}</label>
                 <InputNumber
                   inputId="capacityMax"
                   value={formData.capacityMax}
                   onValueChange={(e) => handleChange('capacityMax', e.value ?? null)}
                   min={1}
                   className="w-full"
-                  placeholder="No maximum"
+                  placeholder={t('No maximum')}
                 />
               </div>
               <div className="col-12 md:col-4 field">
-                <label htmlFor="duration" className="services-form-label">Duration (hours)</label>
+                <label htmlFor="duration" className="services-form-label">{t('Duration (hours)')}</label>
                 <InputNumber
                   inputId="duration"
                   value={formData.durationMinutes != null ? formData.durationMinutes / 60 : null}
@@ -472,30 +473,30 @@ export default function ProviderServiceForm() {
                   max={72}
                   maxFractionDigits={1}
                   className="w-full"
-                  placeholder="Not set"
+                  placeholder={t('Not set')}
                 />
               </div>
             </div>
             <small className="services-form-help">
-              Capacity lets couples filter by guest count; leave it empty if it doesn't apply to your service.
+              {t("Capacity lets couples filter by guest count; leave it empty if it doesn't apply to your service.")}
             </small>
           </div>
 
           {/* Images */}
           <div className="services-form-card">
-            {sectionHeader('pi pi-image', 'Photos', 'Upload high-quality images that showcase your work.')}
+            {sectionHeader('pi pi-image', t('Photos'), t('Upload high-quality images that showcase your work.'))}
 
             {formData.images.length > 0 && (
               <div className="services-form-gallery">
                 {formData.images.map((image, index) => (
                   <div key={index} className="services-form-thumb">
-                    <img src={image.url} alt={`Service ${index + 1}`} />
-                    {index === 0 && <span className="services-form-thumb-badge">Cover</span>}
+                    <img src={image.url} alt={t('Service photo {{n}}', { n: index + 1 })} />
+                    {index === 0 && <span className="services-form-thumb-badge">{t('Cover')}</span>}
                     <button
                       type="button"
                       className="services-form-thumb-remove"
                       onClick={() => handleRemoveImage(index)}
-                      aria-label="Remove image"
+                      aria-label={t('Remove image')}
                     >
                       <i className="pi pi-times" />
                     </button>
@@ -506,9 +507,9 @@ export default function ProviderServiceForm() {
 
             <div className="services-form-dropzone">
               <i className="pi pi-cloud-upload services-form-dropzone-icon" />
-              <p className="services-form-dropzone-title">Upload photos</p>
+              <p className="services-form-dropzone-title">{t('Upload photos')}</p>
               <p className="services-form-dropzone-help">
-                PNG or JPG • Max 5 MB per image • Recommended 1200×800px
+                {t('PNG or JPG • Max 5 MB per image • Recommended 1200×800px')}
               </p>
               <FileUpload
                 ref={fileUploadRef}
@@ -518,7 +519,7 @@ export default function ProviderServiceForm() {
                 maxFileSize={5000000}
                 customUpload
                 uploadHandler={handleImageUpload}
-                chooseLabel="Choose files"
+                chooseLabel={t('Choose files')}
                 auto
                 className="services-form-dropzone-button"
               />
@@ -533,14 +534,14 @@ export default function ProviderServiceForm() {
                   <i className="pi pi-box" />
                 </div>
                 <div>
-                  <h3 className="services-form-section-title">Add-on Packages</h3>
+                  <h3 className="services-form-section-title">{t('Add-on Packages')}</h3>
                   <p className="services-form-section-subtitle">
-                    Optional upgrades customers can choose at checkout.
+                    {t('Optional upgrades customers can choose at checkout.')}
                   </p>
                 </div>
               </div>
               <Button
-                label="Add Package"
+                label={t('Add Package')}
                 icon="pi pi-plus"
                 className="p-button-outlined p-button-sm"
                 onClick={handleAddPackage}
@@ -550,20 +551,20 @@ export default function ProviderServiceForm() {
             {formData.packages.length === 0 ? (
               <div className="services-form-empty">
                 <i className="pi pi-box" />
-                <p>No packages added yet.</p>
-                <span>Give customers upgrade options like premium editing or extra hours.</span>
+                <p>{t('No packages added yet.')}</p>
+                <span>{t('Give customers upgrade options like premium editing or extra hours.')}</span>
               </div>
             ) : (
               <div className="services-form-packages">
                 {formData.packages.map((pkg, index) => (
                   <div key={pkg.id || index} className="services-form-package">
                     <div className="services-form-package-head">
-                      <span className="services-form-package-num">Package {index + 1}</span>
+                      <span className="services-form-package-num">{t('Package')} {index + 1}</span>
                       <button
                         type="button"
                         className="services-form-package-remove"
                         onClick={() => handleRemovePackage(index)}
-                        aria-label="Remove package"
+                        aria-label={t('Remove package')}
                       >
                         <i className="pi pi-trash" />
                       </button>
@@ -571,18 +572,18 @@ export default function ProviderServiceForm() {
                     <div className="grid">
                       <div className="col-12 md:col-7">
                         <div className="field">
-                          <label htmlFor={`package-name-${index}`} className="services-form-label">Package Name</label>
+                          <label htmlFor={`package-name-${index}`} className="services-form-label">{t('Package Name')}</label>
                           <InputText id={`package-name-${index}`}
                             value={pkg.name}
                             onChange={(e) => handleUpdatePackage(index, 'name', e.target.value)}
-                            placeholder="e.g., Premium Package"
+                            placeholder={t('e.g., Premium Package')}
                             className="w-full"
                           />
                         </div>
                       </div>
                       <div className="col-12 md:col-5">
                         <div className="field">
-                          <label htmlFor={`package-price-${index}`} className="services-form-label">Price (TND)</label>
+                          <label htmlFor={`package-price-${index}`} className="services-form-label">{t('Price (TND)')}</label>
                           <InputNumber inputId={`package-price-${index}`}
                             value={pkg.price}
                             onValueChange={(e) => handleUpdatePackage(index, 'price', e.value)}
@@ -595,11 +596,11 @@ export default function ProviderServiceForm() {
                       </div>
                       <div className="col-12">
                         <div className="field">
-                          <label htmlFor={`package-description-${index}`} className="services-form-label">Description</label>
+                          <label htmlFor={`package-description-${index}`} className="services-form-label">{t('Description')}</label>
                           <InputTextarea id={`package-description-${index}`}
                             value={pkg.description}
                             onChange={(e) => handleUpdatePackage(index, 'description', e.target.value)}
-                            placeholder="What's included in this package?"
+                            placeholder={t("What's included in this package?")}
                             rows={2}
                             className="w-full"
                             autoResize
@@ -619,7 +620,7 @@ export default function ProviderServiceForm() {
           <div className="services-form-preview">
             <div className="services-form-preview-header">
               <i className="pi pi-eye" />
-              <span>Live preview</span>
+              <span>{t('Live preview')}</span>
             </div>
 
             <div className="services-form-preview-card">
@@ -634,7 +635,7 @@ export default function ProviderServiceForm() {
                 {!formData.images[0] && (
                   <div className="services-form-preview-image-empty">
                     <i className="pi pi-image" />
-                    <span>Image goes here</span>
+                    <span>{t('Image goes here')}</span>
                   </div>
                 )}
               </div>
@@ -644,7 +645,7 @@ export default function ProviderServiceForm() {
                     {categories.find((c) => c.id === formData.categoryId)?.name}
                   </span>
                 )}
-                <h4>{formData.name || 'Your service name'}</h4>
+                <h4>{formData.name || t('Your service name')}</h4>
                 {formData.location && (
                   <div className="services-form-preview-location">
                     <i className="pi pi-map-marker" />
@@ -655,7 +656,7 @@ export default function ProviderServiceForm() {
                   {formData.description || 'A short description of your service will appear here.'}
                 </p>
                 <div className="services-form-preview-price">
-                  <span>Starting at</span>
+                  <span>{t('Starting at')}</span>
                   <strong>
                     {formData.basePrice > 0 ? formatTND(formData.basePrice) : '—'}
                   </strong>
@@ -665,14 +666,14 @@ export default function ProviderServiceForm() {
 
             <div className="services-form-preview-actions">
               <Button
-                label={isEdit ? 'Update Service' : 'Publish Service'}
+                label={isEdit ? t('Update Service') : t('Publish Service')}
                 icon="pi pi-check"
                 className="w-full"
                 onClick={handleSubmit}
                 loading={saving}
               />
               <Button
-                label="Cancel"
+                label={t('Cancel')}
                 className="w-full p-button-outlined mt-2"
                 onClick={() => navigate('/provider/services')}
               />

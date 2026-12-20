@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ProgressBar } from 'primereact/progressbar';
 import { availabilityApi, providerServicesApi, providersApi } from '../../api/client';
 import { ProviderProfile, Service } from '../../types';
+import { t } from '../../i18n';
 
 interface Step {
   label: string;
@@ -28,27 +29,27 @@ export default function ProfileCompleteness() {
         const services: Service[] = servicesRes.data.data?.services || [];
         const schedules: { schedule: unknown[] }[] = schedulesRes.data.data?.services || [];
         setSteps([
-          { label: 'Add your logo', done: !!profile.logo, link: '/provider/settings' },
-          { label: 'Add a cover photo', done: !!profile.coverImage, link: '/provider/settings' },
+          { label: t('Add your logo'), done: !!profile.logo, link: '/provider/settings' },
+          { label: t('Add a cover photo'), done: !!profile.coverImage, link: '/provider/settings' },
           {
-            label: 'Describe your business (at least 80 characters)',
+            label: t('Describe your business (at least 80 characters)'),
             done: (profile.description?.trim().length ?? 0) >= 80,
             link: '/provider/settings',
           },
-          { label: 'Add your phone number', done: !!profile.phone, link: '/provider/settings' },
-          { label: 'Set your city and governorate', done: !!profile.city && !!profile.governorate, link: '/provider/settings' },
+          { label: t('Add your phone number'), done: !!profile.phone, link: '/provider/settings' },
+          { label: t('Set your city and governorate'), done: !!profile.city && !!profile.governorate, link: '/provider/settings' },
           {
-            label: 'Get a service approved',
+            label: t('Get a service approved'),
             done: services.some((s) => s.status === 'approved'),
             link: '/provider/services',
           },
           {
-            label: 'Show at least 3 photos on a service',
+            label: t('Show at least 3 photos on a service'),
             done: services.some((s) => (s.images?.length ?? 0) >= 3),
             link: '/provider/services',
           },
           {
-            label: 'Set your working days and hours',
+            label: t('Set your working days and hours'),
             done: schedules.some((s) => s.schedule.length > 0),
             link: '/provider/calendar',
           },
@@ -65,10 +66,10 @@ export default function ProfileCompleteness() {
   return (
     <div className="dashboard-panel mb-3" aria-labelledby="completeness-title">
       <div className="dashboard-panel-head">
-        <h2 id="completeness-title" className="dashboard-panel-title">Complete your profile · {percent}%</h2>
+        <h2 id="completeness-title" className="dashboard-panel-title">{t('Complete your profile · {{percent}}%', { percent })}</h2>
       </div>
       <ProgressBar value={percent} showValue={false} style={{ height: 6 }} className="mb-3" aria-label={`Profile ${percent}% complete`} />
-      <p className="text-sm text-color-secondary mt-0">Complete profiles get more requests: couples compare photos, details and reviews.</p>
+      <p className="text-sm text-color-secondary mt-0">{t('Complete profiles get more requests: couples compare photos, details and reviews.')}</p>
       <ul className="completeness-list">
         {steps.map((step) => (
           <li key={step.label} className={step.done ? 'is-done' : ''}>
@@ -78,7 +79,7 @@ export default function ProfileCompleteness() {
             ) : (
               <Link to={step.link}>{step.label}</Link>
             )}
-            <span className="sr-only">{step.done ? '(done)' : '(to do)'}</span>
+            <span className="sr-only">{step.done ? t('(done)') : t('(to do)')}</span>
           </li>
         ))}
       </ul>

@@ -12,12 +12,13 @@ import { Skeleton } from 'primereact/skeleton';
 import { ConfirmDialog, confirmDialog } from 'primereact/confirmdialog';
 import { adminApi } from '../../api/client';
 import { User } from '../../types';
+import { localeTag, t, tn } from '../../i18n';
 
 const roleOptions = [
-  { label: 'All Roles', value: '' },
-  { label: 'Client', value: 'client' },
-  { label: 'Provider', value: 'provider' },
-  { label: 'Admin', value: 'admin' },
+  { label: t('All Roles'), value: '' },
+  { label: t('Client'), value: 'client' },
+  { label: t('Provider'), value: 'provider' },
+  { label: t('Admin'), value: 'admin' },
 ];
 
 export default function AdminUsers() {
@@ -60,25 +61,27 @@ export default function AdminUsers() {
   };
 
   const handleToggleStatus = (user: User) => {
-    const action = user.isActive ? 'deactivate' : 'activate';
+    const deactivating = user.isActive;
     confirmDialog({
-      message: `Are you sure you want to ${action} this user?`,
-      header: `${action.charAt(0).toUpperCase() + action.slice(1)} User`,
+      message: deactivating
+        ? t('Are you sure you want to deactivate this user?')
+        : t('Are you sure you want to activate this user?'),
+      header: deactivating ? t('Deactivate User') : t('Activate User'),
       icon: 'pi pi-exclamation-triangle',
       accept: async () => {
         try {
           await adminApi.updateUser(user.id, { isActive: !user.isActive });
           toast.current?.show({
             severity: 'success',
-            summary: 'Success',
-            detail: `User ${action}d successfully`,
+            summary: t('Success'),
+            detail: deactivating ? t('User deactivated successfully') : t('User activated successfully'),
           });
           loadUsers();
         } catch (error) {
           toast.current?.show({
             severity: 'error',
-            summary: 'Error',
-            detail: `Failed to ${action} user`,
+            summary: t('Error'),
+            detail: deactivating ? t('Failed to deactivate user') : t('Failed to activate user'),
           });
         }
       },
@@ -87,8 +90,8 @@ export default function AdminUsers() {
 
   const handleDeleteUser = (user: User) => {
     confirmDialog({
-      message: 'Are you sure you want to delete this user? This action cannot be undone.',
-      header: 'Delete User',
+      message: t('Are you sure you want to delete this user? This action cannot be undone.'),
+      header: t('Delete User'),
       icon: 'pi pi-exclamation-triangle',
       acceptClassName: 'p-button-danger',
       accept: async () => {
@@ -96,15 +99,15 @@ export default function AdminUsers() {
           await adminApi.deleteUser(user.id);
           toast.current?.show({
             severity: 'success',
-            summary: 'Deleted',
-            detail: 'User deleted successfully',
+            summary: t('Deleted'),
+            detail: t('User deleted successfully'),
           });
           loadUsers();
         } catch (error) {
           toast.current?.show({
             severity: 'error',
-            summary: 'Error',
-            detail: 'Failed to delete user',
+            summary: t('Error'),
+            detail: t('Failed to delete user'),
           });
         }
       },
@@ -138,7 +141,7 @@ export default function AdminUsers() {
 
   const statusTemplate = (rowData: User) => (
     <Tag
-      value={rowData.isActive ? 'Active' : 'Inactive'}
+      value={rowData.isActive ? t('Active') : t('Inactive')}
       severity={rowData.isActive ? 'success' : 'danger'}
     />
   );
@@ -147,7 +150,7 @@ export default function AdminUsers() {
     <div className="flex gap-2">
       <Button
         icon="pi pi-eye"
-        aria-label="View details"
+        aria-label={t('View details')}
         className="p-button-rounded p-button-text"
         onClick={() => {
           setSelectedUser(rowData);
@@ -158,12 +161,12 @@ export default function AdminUsers() {
         icon={rowData.isActive ? 'pi pi-lock' : 'pi pi-unlock'}
         className={`p-button-rounded p-button-text ${rowData.isActive ? 'p-button-warning' : 'p-button-success'}`}
         onClick={() => handleToggleStatus(rowData)}
-        tooltip={rowData.isActive ? 'Deactivate' : 'Activate'}
-        aria-label={rowData.isActive ? 'Deactivate' : 'Activate'}
+        tooltip={rowData.isActive ? t('Deactivate') : t('Activate')}
+        aria-label={rowData.isActive ? t('Deactivate') : t('Activate')}
       />
       <Button
         icon="pi pi-trash"
-        aria-label="Delete"
+        aria-label={t('Delete')}
         className="p-button-rounded p-button-text p-button-danger"
         onClick={() => handleDeleteUser(rowData)}
       />
@@ -171,14 +174,15 @@ export default function AdminUsers() {
   );
 
   const header = (
-    <div className="flex flex-column md:flex-row gap-3 justify-content-between">
-      <div className="flex gap-2">
-        <span className="p-input-icon-left">
+    <div className="flex flex-column lg:flex-row gap-3 justify-content-between lg:align-items-center">
+      <div className="flex flex-wrap align-items-center gap-2">
+        <span className="p-input-icon-left flex-grow-1 md:flex-grow-0">
           <i className="pi pi-search" />
           <InputText
             value={globalFilter}
             onChange={(e) => setGlobalFilter(e.target.value)}
-            placeholder="Search users..."
+            placeholder={t('Search users...')}
+            className="w-full"
             onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
           />
         </span>
@@ -186,19 +190,20 @@ export default function AdminUsers() {
           value={roleFilter}
           onChange={(e) => setRoleFilter(e.value)}
           options={roleOptions}
-          placeholder="Filter by role"
+          placeholder={t('Filter by role')}
+          className="w-auto"
         />
         <Button icon="pi pi-search"
-        aria-label="Search" onClick={handleSearch} />
+        aria-label={t('Search')} onClick={handleSearch} />
       </div>
-      <span className="text-color-secondary">{totalRecords} users total</span>
+      <span className="text-color-secondary">{tn('{{count}} user in total', '{{count}} users in total', totalRecords)}</span>
     </div>
   );
 
   if (loading && users.length === 0) {
     return (
       <div>
-        <h2 className="text-2xl font-bold mb-4">Users</h2>
+        <h2 className="text-2xl font-bold mb-4">{t('Users')}</h2>
         <Card>
           <Skeleton height="400px" />
         </Card>
@@ -211,12 +216,12 @@ export default function AdminUsers() {
       <Toast ref={toast} />
       <ConfirmDialog />
 
-      <h2 className="text-2xl font-bold mb-4">Users</h2>
+      <h2 className="text-2xl font-bold mb-4">{t('Users')}</h2>
 
       <Card>
         <DataTable
           value={users}
-          responsiveLayout="scroll"
+          responsiveLayout="stack" breakpoint="767.98px"
           paginator
           lazy
           first={first}
@@ -225,20 +230,20 @@ export default function AdminUsers() {
           onPage={(e) => setFirst(e.first)}
           loading={loading}
           header={header}
-          emptyMessage="No users found"
+          emptyMessage={t('No users found')}
         >
-          <Column header="User" body={nameTemplate} />
-          <Column field="phone" header="Phone" />
+          <Column header={t('User')} body={nameTemplate} />
+          <Column field="phone" header={t('Phone')} />
           <Column
             field="role"
-            header="Role"
+            header={t('Role')}
             body={(row) => <Tag value={row.role} severity={getRoleSeverity(row.role)} />}
           />
-          <Column field="isActive" header="Status" body={statusTemplate} />
+          <Column field="isActive" header={t('Status')} body={statusTemplate} />
           <Column
             field="createdAt"
-            header="Joined"
-            body={(row) => new Date(row.createdAt).toLocaleDateString()}
+            header={t('Joined')}
+            body={(row) => new Date(row.createdAt).toLocaleDateString(localeTag())}
             sortable
           />
           <Column body={actionsTemplate} style={{ width: '150px' }} />
@@ -247,7 +252,7 @@ export default function AdminUsers() {
 
       {/* User Details Dialog */}
       <Dialog
-        header="User Details"
+        header={t('User Details')}
         visible={detailsVisible}
         onHide={() => setDetailsVisible(false)}
         style={{ width: '500px' }}
@@ -268,30 +273,30 @@ export default function AdminUsers() {
 
             <div className="grid">
               <div className="col-6">
-                <p className="text-color-secondary text-sm mb-1">Role</p>
+                <p className="text-color-secondary text-sm mb-1">{t('Role')}</p>
                 <Tag value={selectedUser.role} severity={getRoleSeverity(selectedUser.role)} />
               </div>
               <div className="col-6">
-                <p className="text-color-secondary text-sm mb-1">Status</p>
+                <p className="text-color-secondary text-sm mb-1">{t('Status')}</p>
                 <Tag
-                  value={selectedUser.isActive ? 'Active' : 'Inactive'}
+                  value={selectedUser.isActive ? t('Active') : t('Inactive')}
                   severity={selectedUser.isActive ? 'success' : 'danger'}
                 />
               </div>
               <div className="col-6">
-                <p className="text-color-secondary text-sm mb-1">Phone</p>
+                <p className="text-color-secondary text-sm mb-1">{t('Phone')}</p>
                 <p className="m-0 font-medium">{selectedUser.phone || '-'}</p>
               </div>
               <div className="col-6">
-                <p className="text-color-secondary text-sm mb-1">Joined</p>
+                <p className="text-color-secondary text-sm mb-1">{t('Joined')}</p>
                 <p className="m-0 font-medium">
-                  {new Date(selectedUser.createdAt).toLocaleDateString()}
+                  {new Date(selectedUser.createdAt).toLocaleDateString(localeTag())}
                 </p>
               </div>
               <div className="col-6">
-                <p className="text-color-secondary text-sm mb-1">Email Verified</p>
+                <p className="text-color-secondary text-sm mb-1">{t('Email Verified')}</p>
                 <p className="m-0 font-medium">
-                  {selectedUser.isVerified ? 'Yes' : 'No'}
+                  {selectedUser.isVerified ? t('Yes') : t('No')}
                 </p>
               </div>
             </div>

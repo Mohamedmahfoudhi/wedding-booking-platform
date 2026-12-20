@@ -10,6 +10,7 @@ import { InputTextarea } from 'primereact/inputtextarea';
 import { availabilityApi, providerServicesApi } from '../../api/client';
 import WorkingHoursDialog from '../../components/provider/WorkingHoursDialog';
 import { Service, Booking } from '../../types';
+import { localeTag, t, tn } from '../../i18n';
 
 const bookingClientName = (b: Booking): string => {
   if (b.client) {
@@ -100,8 +101,8 @@ export default function ProviderCalendar() {
     if (!dateRange || dateRange.length === 0) {
       toast.current?.show({
         severity: 'warn',
-        summary: 'Warning',
-        detail: 'Please select dates to block',
+        summary: t('Warning'),
+        detail: t('Please select dates to block'),
       });
       return;
     }
@@ -127,8 +128,8 @@ export default function ProviderCalendar() {
       if (targets.length === 0) {
         toast.current?.show({
           severity: 'warn',
-          summary: 'Select a service',
-          detail: 'Pick a service or enable "Block for all services"',
+          summary: t('Select a service'),
+          detail: t('Pick a service or enable "Block for all services"'),
         });
         return;
       }
@@ -156,8 +157,8 @@ export default function ProviderCalendar() {
       if (newBlocks === 0) {
         toast.current?.show({
           severity: 'info',
-          summary: 'Nothing to block',
-          detail: 'All selected dates are already blocked for the chosen scope.',
+          summary: t('Nothing to block'),
+          detail: t('All selected dates are already blocked for the chosen scope.'),
         });
         return;
       }
@@ -166,11 +167,11 @@ export default function ProviderCalendar() {
 
       toast.current?.show({
         severity: 'success',
-        summary: 'Success',
+        summary: t('Success'),
         detail:
           skipped > 0
-            ? `${newBlocks} new block${newBlocks > 1 ? 's' : ''} added • ${skipped} already existed`
-            : `${newBlocks} block${newBlocks > 1 ? 's' : ''} added successfully`,
+            ? tn('{{count}} new block added • {{skipped}} already existed', '{{count}} new blocks added • {{skipped}} already existed', newBlocks, { skipped })
+            : tn('{{count}} block added successfully', '{{count}} blocks added successfully', newBlocks),
       });
 
       setBlockDialogVisible(false);
@@ -181,8 +182,8 @@ export default function ProviderCalendar() {
     } catch (error) {
       toast.current?.show({
         severity: 'error',
-        summary: 'Error',
-        detail: 'Failed to block dates',
+        summary: t('Error'),
+        detail: t('Failed to block dates'),
       });
     }
   };
@@ -198,16 +199,16 @@ export default function ProviderCalendar() {
       await availabilityApi.unblockDate(unblockTarget.serviceId, unblockTarget.id);
       toast.current?.show({
         severity: 'success',
-        summary: 'Success',
-        detail: 'Date unblocked',
+        summary: t('Success'),
+        detail: t('Date unblocked'),
       });
       setUnblockTarget(null);
       loadCalendarData();
     } catch (error) {
       toast.current?.show({
         severity: 'error',
-        summary: 'Error',
-        detail: 'Failed to unblock date',
+        summary: t('Error'),
+        detail: t('Failed to unblock date'),
       });
     } finally {
       setUnblocking(false);
@@ -278,19 +279,19 @@ export default function ProviderCalendar() {
             {hasBookings && (
               <span
                 className="calendar-cell-dot calendar-cell-dot--booking"
-                title={`${confirmedCount} confirmed booking${confirmedCount > 1 ? 's' : ''}`}
+                title={tn('{{count}} confirmed booking', '{{count}} confirmed bookings', confirmedCount)}
               />
             )}
             {pendingCount > 0 && (
               <span
                 className="calendar-cell-dot calendar-cell-dot--pending"
-                title={`${pendingCount} pending request${pendingCount > 1 ? 's' : ''}`}
+                title={tn('{{count}} pending request', '{{count}} pending requests', pendingCount)}
               />
             )}
             {hasBlocks && (
               <span
                 className="calendar-cell-dot calendar-cell-dot--blocked"
-                title={`Blocked (${blocks.length})`}
+                title={t('Blocked ({{count}})', { count: blocks.length })}
               />
             )}
           </div>
@@ -305,7 +306,7 @@ export default function ProviderCalendar() {
         <Skeleton width="240px" height="2rem" className="mb-4" />
         <div className="grid mb-4">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="col-12 sm:col-6 lg:col-3">
+            <div key={i} className="col-6 lg:col-3">
               <Skeleton height="88px" borderRadius="12px" />
             </div>
           ))}
@@ -324,10 +325,10 @@ export default function ProviderCalendar() {
 
   const statusChip = (status?: string) => {
     const map: Record<string, { bg: string; color: string; label: string }> = {
-      confirmed: { bg: '#dcfce7', color: '#16a34a', label: 'Confirmed' },
-      pending: { bg: '#fef3c7', color: '#d97706', label: 'Pending' },
-      completed: { bg: '#e0e7ff', color: '#4f46e5', label: 'Completed' },
-      cancelled: { bg: '#fee2e2', color: '#dc2626', label: 'Cancelled' },
+      confirmed: { bg: '#dcfce7', color: '#16a34a', label: t('Confirmed') },
+      pending: { bg: '#fef3c7', color: '#d97706', label: t('Pending') },
+      completed: { bg: '#e0e7ff', color: '#4f46e5', label: t('Completed') },
+      cancelled: { bg: '#fee2e2', color: '#dc2626', label: t('Cancelled') },
     };
     const cfg = map[status || ''] || { bg: '#f3f4f6', color: '#4b5563', label: status || '—' };
     return (
@@ -353,9 +354,9 @@ export default function ProviderCalendar() {
 
       <div className="calendar-header">
         <div>
-          <h2 className="calendar-title">Calendar & Availability</h2>
+          <h2 className="calendar-title">{t('Calendar & Availability')}</h2>
           <p className="calendar-subtitle">
-            Track your bookings, block days off, and stay ahead of your schedule.
+            {t('Track your bookings, block days off, and stay ahead of your schedule.')}
           </p>
         </div>
         <div className="flex gap-2 flex-wrap">
@@ -363,17 +364,17 @@ export default function ProviderCalendar() {
             value={selectedService}
             onChange={(e) => setSelectedService(e.value)}
             options={services.map((s) => ({ label: s.name, value: s.id }))}
-            placeholder="Filter by service"
+            placeholder={t('Filter by service')}
             className="calendar-service-filter"
           />
           <Button
-            label="Working hours"
+            label={t('Working hours')}
             icon="pi pi-clock"
             className="p-button-outlined"
             onClick={() => setHoursVisible(true)}
           />
           <Button
-            label="Block Dates"
+            label={t('Block Dates')}
             icon="pi pi-ban"
             onClick={() => setBlockDialogVisible(true)}
           />
@@ -381,46 +382,46 @@ export default function ProviderCalendar() {
       </div>
 
       <div className="grid mb-3">
-        <div className="col-12 sm:col-6 lg:col-3">
+        <div className="col-6 lg:col-3">
           <div className="services-stat-card">
             <div className="services-stat-icon" style={{ backgroundColor: '#dcfce7' }}>
               <i className="pi pi-check-circle text-xl" style={{ color: '#16a34a' }} />
             </div>
             <div className="flex flex-column">
-              <span className="text-sm text-color-secondary">Confirmed (month)</span>
+              <span className="text-sm text-color-secondary">{t('Confirmed (month)')}</span>
               <span className="text-2xl font-bold text-color">{stats.confirmed}</span>
             </div>
           </div>
         </div>
-        <div className="col-12 sm:col-6 lg:col-3">
+        <div className="col-6 lg:col-3">
           <div className="services-stat-card">
             <div className="services-stat-icon" style={{ backgroundColor: '#fef3c7' }}>
               <i className="pi pi-clock text-xl" style={{ color: '#d97706' }} />
             </div>
             <div className="flex flex-column">
-              <span className="text-sm text-color-secondary">Pending</span>
+              <span className="text-sm text-color-secondary">{t('Pending')}</span>
               <span className="text-2xl font-bold text-color">{stats.pending}</span>
             </div>
           </div>
         </div>
-        <div className="col-12 sm:col-6 lg:col-3">
+        <div className="col-6 lg:col-3">
           <div className="services-stat-card">
             <div className="services-stat-icon" style={{ backgroundColor: '#fee2e2' }}>
               <i className="pi pi-ban text-xl" style={{ color: '#dc2626' }} />
             </div>
             <div className="flex flex-column">
-              <span className="text-sm text-color-secondary">Blocked days</span>
+              <span className="text-sm text-color-secondary">{t('Blocked days')}</span>
               <span className="text-2xl font-bold text-color">{stats.blockedCount}</span>
             </div>
           </div>
         </div>
-        <div className="col-12 sm:col-6 lg:col-3">
+        <div className="col-6 lg:col-3">
           <div className="services-stat-card">
             <div className="services-stat-icon" style={{ backgroundColor: '#e0e7ff' }}>
               <i className="pi pi-calendar text-xl" style={{ color: '#4f46e5' }} />
             </div>
             <div className="flex flex-column">
-              <span className="text-sm text-color-secondary">Upcoming</span>
+              <span className="text-sm text-color-secondary">{t('Upcoming')}</span>
               <span className="text-2xl font-bold text-color">{stats.upcoming}</span>
             </div>
           </div>
@@ -443,19 +444,19 @@ export default function ProviderCalendar() {
             <div className="calendar-legend">
               <div className="calendar-legend-item">
                 <span className="calendar-cell-dot calendar-cell-dot--booking" />
-                <span>Confirmed</span>
+                <span>{t('Confirmed')}</span>
               </div>
               <div className="calendar-legend-item">
                 <span className="calendar-cell-dot calendar-cell-dot--pending" />
-                <span>Pending request</span>
+                <span>{t('Pending request')}</span>
               </div>
               <div className="calendar-legend-item">
                 <span className="calendar-cell-dot calendar-cell-dot--blocked" />
-                <span>Blocked</span>
+                <span>{t('Blocked')}</span>
               </div>
               <div className="calendar-legend-item">
                 <span className="calendar-legend-swatch calendar-legend-swatch--today" />
-                <span>Today</span>
+                <span>{t('Today')}</span>
               </div>
             </div>
           </div>
@@ -467,9 +468,9 @@ export default function ProviderCalendar() {
             return (
               <div className="calendar-side-card mb-3">
                 <div className="calendar-side-head">
-                  <span className="calendar-side-caption">Selected date</span>
+                  <span className="calendar-side-caption">{t('Selected date')}</span>
                   <h3>
-                    {selectedDate.toLocaleDateString('en-US', {
+                    {selectedDate.toLocaleDateString(localeTag(), {
                       weekday: 'long',
                       month: 'long',
                       day: 'numeric',
@@ -484,7 +485,7 @@ export default function ProviderCalendar() {
                   <div className="calendar-section">
                     <div className="calendar-section-head">
                       <i className="pi pi-ban" style={{ color: '#dc2626' }} />
-                      <span>Blocked services</span>
+                      <span>{t('Blocked services')}</span>
                       <span className="calendar-section-count">{blocks.length}</span>
                     </div>
                     <div className="calendar-block-list">
@@ -492,7 +493,7 @@ export default function ProviderCalendar() {
                         <div key={block.id} className="calendar-block-item">
                           <div className="flex-1 min-w-0">
                             <p className="calendar-block-service-name">
-                              {block.serviceName || 'Service'}
+                              {block.serviceName || t('Service')}
                             </p>
                             {block.reason && (
                               <p className="calendar-block-service">{block.reason}</p>
@@ -501,10 +502,10 @@ export default function ProviderCalendar() {
                           <Button
                             icon="pi pi-unlock"
                             className="p-button-rounded p-button-text p-button-sm"
-                            tooltip="Unblock"
+                            tooltip={t('Unblock')}
                             tooltipOptions={{ position: 'top' }}
                             onClick={() => handleUnblockDate(block)}
-        aria-label="Unblock"
+        aria-label={t('Unblock')}
       />
                         </div>
                       ))}
@@ -516,7 +517,7 @@ export default function ProviderCalendar() {
                   <div className="calendar-section">
                     <div className="calendar-section-head">
                       <i className="pi pi-calendar-plus" style={{ color: '#16a34a' }} />
-                      <span>Bookings</span>
+                      <span>{t('Bookings')}</span>
                       <span className="calendar-section-count">{dayBookings.length}</span>
                     </div>
                     <div className="calendar-booking-list">
@@ -529,7 +530,7 @@ export default function ProviderCalendar() {
                           </div>
                           <div className="calendar-booking-body">
                             <div className="calendar-booking-name">
-                              {name || 'Guest'}
+                              {name || t('Guest')}
                             </div>
                             <div className="calendar-booking-service">
                               {booking.service?.name}
@@ -546,8 +547,8 @@ export default function ProviderCalendar() {
                 {blocks.length === 0 && dayBookings.length === 0 && (
                   <div className="calendar-side-empty">
                     <i className="pi pi-calendar-plus" />
-                    <p>No bookings on this date</p>
-                    <span>The day is fully available.</span>
+                    <p>{t('No bookings on this date')}</p>
+                    <span>{t('The day is fully available.')}</span>
                   </div>
                 )}
               </div>
@@ -556,15 +557,15 @@ export default function ProviderCalendar() {
 
           <div className="calendar-side-card">
             <div className="calendar-side-head">
-              <span className="calendar-side-caption">Coming up</span>
-              <h3>Upcoming Bookings</h3>
+              <span className="calendar-side-caption">{t('Coming up')}</span>
+              <h3>{t('Upcoming Bookings')}</h3>
             </div>
 
             {upcomingBookings.length === 0 ? (
               <div className="calendar-side-empty">
                 <i className="pi pi-inbox" />
-                <p>No upcoming bookings</p>
-                <span>Your confirmed bookings will appear here.</span>
+                <p>{t('No upcoming bookings')}</p>
+                <span>{t('Your confirmed bookings will appear here.')}</span>
               </div>
             ) : (
               <div className="calendar-upcoming-list">
@@ -574,7 +575,7 @@ export default function ProviderCalendar() {
                     <div key={booking.id} className="calendar-upcoming-item">
                       <div className="calendar-upcoming-date">
                         <span className="calendar-upcoming-month">
-                          {d.toLocaleDateString('en-US', { month: 'short' })}
+                          {d.toLocaleDateString(localeTag(), { month: 'short' })}
                         </span>
                         <span className="calendar-upcoming-day">{d.getDate()}</span>
                       </div>
@@ -585,7 +586,7 @@ export default function ProviderCalendar() {
                         <div className="calendar-upcoming-client">
                           <i className="pi pi-user" />
                           <span>
-                            {bookingClientName(booking) || 'Guest'}
+                            {bookingClientName(booking) || t('Guest')}
                           </span>
                         </div>
                       </div>
@@ -632,7 +633,7 @@ export default function ProviderCalendar() {
               : 0;
 
           const fmt = (d: Date) =>
-            d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+            d.toLocaleDateString(localeTag(), { month: 'short', day: 'numeric', year: 'numeric' });
 
           const targetsCount = blockAllServices
             ? services.length
@@ -674,16 +675,16 @@ export default function ProviderCalendar() {
                   <i className="pi pi-ban" />
                 </div>
                 <div className="flex-1">
-                  <h3 className="block-dialog-title">Block Dates</h3>
+                  <h3 className="block-dialog-title">{t('Block Dates')}</h3>
                   <p className="block-dialog-subtitle">
-                    Prevent bookings on specific days — perfect for holidays, personal time, or maintenance.
+                    {t('Prevent bookings on specific days — perfect for holidays, personal time, or maintenance.')}
                   </p>
                 </div>
                 <button
                   type="button"
                   className="block-dialog-close"
                   onClick={() => setBlockDialogVisible(false)}
-                  aria-label="Close"
+                  aria-label={t('Close')}
                 >
                   <i className="pi pi-times" />
                 </button>
@@ -692,22 +693,22 @@ export default function ProviderCalendar() {
               <div className="block-dialog-body">
                 <div>
                   <div className="block-dialog-field-head">
-                    <span id="block-range-label" className="services-form-label m-0">Date range</span>
+                    <span id="block-range-label" className="services-form-label m-0">{t('Date range')}</span>
                     {dayCount > 0 && (
                       <span className="block-dialog-daycount">
-                        {dayCount} day{dayCount > 1 ? 's' : ''}
+                        {tn('{{count}} day', '{{count}} days', dayCount)}
                       </span>
                     )}
                   </div>
                   {startDate && (
                     <div className="block-dialog-range" role="group" aria-labelledby="block-range-label">
                       <div className="block-dialog-range-item">
-                        <span>From</span>
+                        <span>{t('From')}</span>
                         <strong>{fmt(startDate)}</strong>
                       </div>
                       <i className="pi pi-arrow-right block-dialog-range-arrow" />
                       <div className="block-dialog-range-item">
-                        <span>To</span>
+                        <span>{t('To')}</span>
                         <strong>{endDate ? fmt(endDate) : fmt(startDate)}</strong>
                       </div>
                     </div>
@@ -726,10 +727,9 @@ export default function ProviderCalendar() {
                   <div className="block-dialog-warning">
                     <i className="pi pi-exclamation-triangle" />
                     <div>
-                      <strong>Heads up</strong>
+                      <strong>{t('Heads up')}</strong>
                       <p>
-                        {affectedBookings} existing booking{affectedBookings > 1 ? 's are' : ' is'} scheduled
-                        in this range. Blocking won't cancel them — only prevents new bookings.
+                        {tn("{{count}} existing booking is scheduled in this range. Blocking won't cancel it; it only prevents new bookings.", "{{count}} existing bookings are scheduled in this range. Blocking won't cancel them; it only prevents new bookings.", affectedBookings)}
                       </p>
                     </div>
                   </div>
@@ -739,17 +739,16 @@ export default function ProviderCalendar() {
                   <div className="block-dialog-warning block-dialog-warning--info">
                     <i className="pi pi-info-circle" />
                     <div>
-                      <strong>Already blocked</strong>
+                      <strong>{t('Already blocked')}</strong>
                       <p>
-                        {existingBlocks} of the selected date/service combinations {existingBlocks > 1 ? 'are' : 'is'}{' '}
-                        already blocked and will be skipped.
+                        {tn('{{count}} of the selected date/service combinations is already blocked and will be skipped.', '{{count}} of the selected date/service combinations are already blocked and will be skipped.', existingBlocks)}
                       </p>
                     </div>
                   </div>
                 )}
 
                 <div>
-                  <span id="block-scope-label" className="services-form-label">Apply to</span>
+                  <span id="block-scope-label" className="services-form-label">{t('Apply to')}</span>
                   <div className="block-dialog-scope" role="radiogroup" aria-labelledby="block-scope-label">
                     <button
                       type="button"
@@ -762,9 +761,9 @@ export default function ProviderCalendar() {
                         <i className="pi pi-globe" />
                       </div>
                       <div className="text-left">
-                        <div className="block-dialog-scope-title">All services</div>
+                        <div className="block-dialog-scope-title">{t('All services')}</div>
                         <div className="block-dialog-scope-sub">
-                          Blocks {services.length} service{services.length === 1 ? '' : 's'}
+                          {tn('Blocks {{count}} service', 'Blocks {{count}} services', services.length)}
                         </div>
                       </div>
                     </button>
@@ -779,8 +778,8 @@ export default function ProviderCalendar() {
                         <i className="pi pi-list" />
                       </div>
                       <div className="text-left">
-                        <div className="block-dialog-scope-title">One service</div>
-                        <div className="block-dialog-scope-sub">Pick a specific listing</div>
+                        <div className="block-dialog-scope-title">{t('One service')}</div>
+                        <div className="block-dialog-scope-sub">{t('Pick a specific listing')}</div>
                       </div>
                     </button>
                   </div>
@@ -789,7 +788,7 @@ export default function ProviderCalendar() {
                       value={dialogServiceId}
                       onChange={(e) => setDialogServiceId(e.value)}
                       options={services.map((s) => ({ label: s.name, value: s.id }))}
-                      placeholder="Select a service"
+                      placeholder={t('Select a service')}
                       className="w-full mt-2"
                     />
                   )}
@@ -797,12 +796,12 @@ export default function ProviderCalendar() {
 
                 <div>
                   <label htmlFor="reason-optional" className="services-form-label">
-                    Reason <span className="block-dialog-optional">Optional</span>
+                    {t('Reason')} <span className="block-dialog-optional">{t('Optional')}</span>
                   </label>
                   <InputTextarea id="reason-optional"
                     value={blockReason}
                     onChange={(e) => setBlockReason(e.target.value)}
-                    placeholder="e.g., Holiday, personal time off, equipment maintenance..."
+                    placeholder={t('e.g., Holiday, personal time off, equipment maintenance...')}
                     rows={2}
                     autoResize
                     className="w-full"
@@ -815,26 +814,26 @@ export default function ProviderCalendar() {
                   {dayCount > 0 && targetsCount > 0 ? (
                     newBlocks > 0 ? (
                       <span>
-                        Adding <strong>{newBlocks} new block{newBlocks > 1 ? 's' : ''}</strong>
+                        <strong>{tn('Adding {{count}} new block', 'Adding {{count}} new blocks', newBlocks)}</strong>
                         {existingBlocks > 0 && (
-                          <> ({existingBlocks} already blocked)</>
+                          <> {t('({{count}} already blocked)', { count: existingBlocks })}</>
                         )}
                       </span>
                     ) : (
-                      <span>All selected dates are already blocked</span>
+                      <span>{t('All selected dates are already blocked')}</span>
                     )
                   ) : (
-                    <span>Select dates and scope to continue</span>
+                    <span>{t('Select dates and scope to continue')}</span>
                   )}
                 </div>
                 <div className="flex gap-2">
                   <Button
-                    label="Cancel"
+                    label={t('Cancel')}
                     className="p-button-text"
                     onClick={() => setBlockDialogVisible(false)}
                   />
                   <Button
-                    label="Block Dates"
+                    label={t('Block Dates')}
                     icon="pi pi-ban"
                     onClick={handleBlockDates}
                     disabled={dayCount === 0 || targetsCount === 0 || newBlocks === 0}
@@ -862,9 +861,9 @@ export default function ProviderCalendar() {
               <div className="unblock-dialog-icon">
                 <i className="pi pi-unlock" />
               </div>
-              <h3 className="unblock-dialog-title">Unblock this date?</h3>
+              <h3 className="unblock-dialog-title">{t('Unblock this date?')}</h3>
               <p className="unblock-dialog-subtitle">
-                Customers will be able to book this date again.
+                {t('Customers will be able to book this date again.')}
               </p>
             </div>
 
@@ -874,9 +873,9 @@ export default function ProviderCalendar() {
                   <i className="pi pi-calendar" />
                 </div>
                 <div>
-                  <span className="unblock-dialog-detail-label">Date</span>
+                  <span className="unblock-dialog-detail-label">{t('Date')}</span>
                   <strong>
-                    {unblockTarget.date.toLocaleDateString('en-US', {
+                    {unblockTarget.date.toLocaleDateString(localeTag(), {
                       weekday: 'long',
                       month: 'long',
                       day: 'numeric',
@@ -892,7 +891,7 @@ export default function ProviderCalendar() {
                     <i className="pi pi-briefcase" />
                   </div>
                   <div>
-                    <span className="unblock-dialog-detail-label">Service</span>
+                    <span className="unblock-dialog-detail-label">{t('Service')}</span>
                     <strong>{unblockTarget.serviceName}</strong>
                   </div>
                 </div>
@@ -904,7 +903,7 @@ export default function ProviderCalendar() {
                     <i className="pi pi-info-circle" />
                   </div>
                   <div>
-                    <span className="unblock-dialog-detail-label">Reason</span>
+                    <span className="unblock-dialog-detail-label">{t('Reason')}</span>
                     <strong>{unblockTarget.reason}</strong>
                   </div>
                 </div>
@@ -913,13 +912,13 @@ export default function ProviderCalendar() {
 
             <div className="unblock-dialog-footer">
               <Button
-                label="Cancel"
+                label={t('Cancel')}
                 className="p-button-text"
                 onClick={() => setUnblockTarget(null)}
                 disabled={unblocking}
               />
               <Button
-                label="Unblock"
+                label={t('Unblock')}
                 icon="pi pi-unlock"
                 onClick={confirmUnblock}
                 loading={unblocking}

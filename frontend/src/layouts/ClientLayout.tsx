@@ -54,7 +54,7 @@ export default function ClientLayout() {
             <span className="text-xl font-bold text-primary">{t('WeddingBook')}</span>
           </Link>
 
-          <nav className="hidden md:flex gap-2">
+          <nav className="hidden lg:flex gap-2">
             {navItems.map((item) => (
               <Link
                 key={item.path}
@@ -93,7 +93,7 @@ export default function ClientLayout() {
       </header>
 
       {/* Mobile Navigation */}
-      <div className="md:hidden surface-card border-bottom-1 surface-border">
+      <div className="lg:hidden surface-card border-bottom-1 surface-border">
         <div className="flex overflow-x-auto">
           {navItems.map((item) => (
             <Link

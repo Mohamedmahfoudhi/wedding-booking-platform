@@ -16,8 +16,8 @@ import { UserRole } from '../../types';
 import { t } from '../../i18n';
 
 const roleOptions = [
-  { label: t('I want to book services (Client)'), value: UserRole.CLIENT },
-  { label: t('I want to offer services (Provider)'), value: UserRole.PROVIDER },
+  { label: t('Book wedding services'), value: UserRole.CLIENT },
+  { label: t('Offer my services as a vendor'), value: UserRole.PROVIDER },
 ];
 
 export default function RegisterPage() {
@@ -191,9 +191,9 @@ export default function RegisterPage() {
           <Divider />
 
           {/* Basic Info */}
-          <div className="grid">
-            <div className="col-12 md:col-6">
-              <div className="field mb-4">
+          <div className="register-name-row mb-4">
+            <div>
+              <div className="field mb-0">
                 <label htmlFor="firstName" className="block font-medium mb-2">
                   {t('First Name *')}
                 </label>
@@ -206,8 +206,8 @@ export default function RegisterPage() {
                 />
               </div>
             </div>
-            <div className="col-12 md:col-6">
-              <div className="field mb-4">
+            <div>
+              <div className="field mb-0">
                 <label htmlFor="lastName" className="block font-medium mb-2">
                   {t('Last Name *')}
                 </label>

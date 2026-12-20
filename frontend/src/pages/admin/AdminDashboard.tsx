@@ -9,6 +9,7 @@ import { Tag } from 'primereact/tag';
 import { Skeleton } from 'primereact/skeleton';
 import { formatTND } from '../../utils/format';
 import { adminApi } from '../../api/client';
+import { t } from '../../i18n';
 
 interface DashboardStats {
   totalUsers: number;
@@ -60,7 +61,7 @@ export default function AdminDashboard() {
     labels: revenueData.map((m) => m.month),
     datasets: [
       {
-        label: 'Booking payments (TND)',
+        label: t('Booking payments (TND)'),
         data: revenueData.map((m) => m.revenue),
         fill: true,
         borderColor: '#6366f1',
@@ -97,7 +98,7 @@ export default function AdminDashboard() {
     return (
       <div className="grid">
         {[1, 2, 3, 4, 5, 6].map((i) => (
-          <div key={i} className="col-12 md:col-6 lg:col-4 xl:col-2">
+          <div key={i} className="col-6 lg:col-4 xl:col-2">
             <Card>
               <Skeleton height="80px" />
             </Card>
@@ -108,10 +109,10 @@ export default function AdminDashboard() {
   }
 
   const queue = [
-    { label: 'Services to approve', count: stats?.pendingServices ?? 0, icon: 'pi pi-list', to: '/admin/services?status=pending' },
-    { label: 'Providers to verify', count: stats?.pendingProviders ?? 0, icon: 'pi pi-verified', to: '/admin/providers?verified=false' },
-    { label: 'Invoices to confirm', count: stats?.pendingInvoices ?? 0, icon: 'pi pi-credit-card', to: '/admin/billing' },
-    { label: 'Low ratings (30 days)', count: stats?.lowRatingReviews ?? 0, icon: 'pi pi-star', to: '/admin/reviews' },
+    { label: t('Services to approve'), count: stats?.pendingServices ?? 0, icon: 'pi pi-list', to: '/admin/services?status=pending' },
+    { label: t('Providers to verify'), count: stats?.pendingProviders ?? 0, icon: 'pi pi-verified', to: '/admin/providers?verified=false' },
+    { label: t('Invoices to confirm'), count: stats?.pendingInvoices ?? 0, icon: 'pi pi-credit-card', to: '/admin/billing' },
+    { label: t('Low ratings (30 days)'), count: stats?.lowRatingReviews ?? 0, icon: 'pi pi-star', to: '/admin/reviews' },
   ];
 
   return (
@@ -119,7 +120,7 @@ export default function AdminDashboard() {
       {/* Work queue: what needs an admin today */}
       <div className="col-12">
         <div className="dashboard-panel">
-          <h2 className="dashboard-panel-title mt-0 mb-3">To do</h2>
+          <h2 className="dashboard-panel-title mt-0 mb-3">{t('To do')}</h2>
           <div className="admin-queue">
             {queue.map((item) => (
               <Link key={item.label} to={item.to} className={`admin-queue-item ${item.count > 0 ? 'has-items' : ''}`}>
@@ -133,92 +134,38 @@ export default function AdminDashboard() {
       </div>
 
       {/* Stats Cards */}
-      <div className="col-12 md:col-6 lg:col-4 xl:col-2">
-        <Card className="h-full">
-          <div className="flex align-items-center">
-            <div className="w-3rem h-3rem border-circle bg-blue-100 flex align-items-center justify-content-center mr-3">
-              <i className="pi pi-users text-blue-600 text-xl" />
+      {[
+        { label: t('Total Users'), value: String(stats?.totalUsers || 0), icon: 'pi pi-users', tone: 'blue' },
+        { label: t('Providers'), value: String(stats?.totalProviders || 0), icon: 'pi pi-briefcase', tone: 'purple' },
+        { label: t('Services'), value: String(stats?.totalServices || 0), icon: 'pi pi-list', tone: 'indigo' },
+        { label: t('Bookings'), value: String(stats?.totalBookings || 0), icon: 'pi pi-calendar', tone: 'green' },
+        {
+          label: t('Booking payments'),
+          value: formatTND(stats?.totalRevenue),
+          icon: 'pi pi-wallet',
+          tone: 'teal',
+          hint: t('Booking payments recorded by vendors (cash, transfer…), all time. Platform income is in Billing.'),
+        },
+        { label: t('Pending'), value: String(stats?.pendingServices || 0), icon: 'pi pi-clock', tone: 'amber' },
+      ].map((stat) => (
+        <div key={stat.label} className="col-6 lg:col-4 xl:col-2">
+          <div className="dashboard-stat">
+            <div className={`dashboard-stat-icon dashboard-stat-icon--${stat.tone}`}>
+              <i className={stat.icon} aria-hidden="true" />
             </div>
             <div>
-              <p className="text-color-secondary text-sm mb-1">Total Users</p>
-              <p className="text-2xl font-bold m-0">{stats?.totalUsers || 0}</p>
+              <p className="dashboard-stat-label" title={stat.hint}>{stat.label}</p>
+              <p className="dashboard-stat-value">{stat.value}</p>
             </div>
           </div>
-        </Card>
-      </div>
-      <div className="col-12 md:col-6 lg:col-4 xl:col-2">
-        <Card className="h-full">
-          <div className="flex align-items-center">
-            <div className="w-3rem h-3rem border-circle bg-purple-100 flex align-items-center justify-content-center mr-3">
-              <i className="pi pi-briefcase text-purple-600 text-xl" />
-            </div>
-            <div>
-              <p className="text-color-secondary text-sm mb-1">Providers</p>
-              <p className="text-2xl font-bold m-0">{stats?.totalProviders || 0}</p>
-            </div>
-          </div>
-        </Card>
-      </div>
-      <div className="col-12 md:col-6 lg:col-4 xl:col-2">
-        <Card className="h-full">
-          <div className="flex align-items-center">
-            <div className="w-3rem h-3rem border-circle bg-indigo-100 flex align-items-center justify-content-center mr-3">
-              <i className="pi pi-list text-indigo-600 text-xl" />
-            </div>
-            <div>
-              <p className="text-color-secondary text-sm mb-1">Services</p>
-              <p className="text-2xl font-bold m-0">{stats?.totalServices || 0}</p>
-            </div>
-          </div>
-        </Card>
-      </div>
-      <div className="col-12 md:col-6 lg:col-4 xl:col-2">
-        <Card className="h-full">
-          <div className="flex align-items-center">
-            <div className="w-3rem h-3rem border-circle bg-green-100 flex align-items-center justify-content-center mr-3">
-              <i className="pi pi-calendar text-green-600 text-xl" />
-            </div>
-            <div>
-              <p className="text-color-secondary text-sm mb-1">Bookings</p>
-              <p className="text-2xl font-bold m-0">{stats?.totalBookings || 0}</p>
-            </div>
-          </div>
-        </Card>
-      </div>
-      <div className="col-12 md:col-6 lg:col-4 xl:col-2">
-        <Card className="h-full">
-          <div className="flex align-items-center">
-            <div className="w-3rem h-3rem border-circle bg-teal-100 flex align-items-center justify-content-center mr-3">
-              <i className="pi pi-wallet text-teal-600 text-xl" />
-            </div>
-            <div>
-              <p className="text-color-secondary text-sm mb-1" title="Booking payments recorded by vendors (cash, transfer…), all time. Platform income is in Billing.">
-                Booking payments
-              </p>
-              <p className="text-2xl font-bold m-0">{formatTND(stats?.totalRevenue)}</p>
-            </div>
-          </div>
-        </Card>
-      </div>
-      <div className="col-12 md:col-6 lg:col-4 xl:col-2">
-        <Card className="h-full">
-          <div className="flex align-items-center">
-            <div className="w-3rem h-3rem border-circle bg-yellow-100 flex align-items-center justify-content-center mr-3">
-              <i className="pi pi-clock text-yellow-600 text-xl" />
-            </div>
-            <div>
-              <p className="text-color-secondary text-sm mb-1">Pending</p>
-              <p className="text-2xl font-bold m-0">{stats?.pendingServices || 0}</p>
-            </div>
-          </div>
-        </Card>
-      </div>
+        </div>
+      ))}
 
       {/* Chart */}
       <div className="col-12">
         <Card>
-          <h3 className="mt-0 mb-1">Booking payments recorded, last 6 months</h3>
-          <p className="text-sm text-color-secondary mt-0 mb-3">Money couples paid vendors through bookings. WeddingBook's own income is under Billing.</p>
+          <h3 className="mt-0 mb-1">{t('Booking payments recorded, last 6 months')}</h3>
+          <p className="text-sm text-color-secondary mt-0 mb-3">{t("Money couples paid vendors through bookings. WeddingBook's own income is under Billing.")}</p>
           <div style={{ height: '300px' }}>
             <Chart type="line" data={revenueChartData} options={chartOptions} />
           </div>
@@ -229,38 +176,38 @@ export default function AdminDashboard() {
       <div className="col-12">
         <Card>
           <div className="flex justify-content-between align-items-center mb-4">
-            <h3 className="m-0">Pending Services</h3>
+            <h3 className="m-0">{t('Pending Services')}</h3>
             <Link to="/admin/services?status=pending">
-              <Button label="View All" icon="pi pi-arrow-right" iconPos="right" className="p-button-text" />
+              <Button label={t('View All')} icon="pi pi-arrow-right" iconPos="right" className="p-button-text" />
             </Link>
           </div>
           {pendingServices.length > 0 ? (
-            <DataTable value={pendingServices} responsiveLayout="scroll">
-              <Column field="name" header="Service" />
-              <Column field="provider.businessName" header="Provider" />
-              <Column field="category.name" header="Category" />
+            <DataTable value={pendingServices} responsiveLayout="stack" breakpoint="767.98px">
+              <Column field="name" header={t('Service')} />
+              <Column field="provider.businessName" header={t('Provider')} />
+              <Column field="category.name" header={t('Category')} />
               <Column
                 field="basePrice"
-                header="Price"
+                header={t('Price')}
                 body={(row) => formatTND(row.basePrice)}
               />
               <Column
                 field="status"
-                header="Status"
+                header={t('Status')}
                 body={(row) => <Tag value={row.status} severity={getStatusSeverity(row.status)} />}
               />
               <Column
                 body={(row) => (
                   <Link to={`/admin/services?id=${row.id}`}>
                     <Button icon="pi pi-eye"
-        aria-label="View details" className="p-button-rounded p-button-text" />
+        aria-label={t('View details')} className="p-button-rounded p-button-text" />
                   </Link>
                 )}
               />
             </DataTable>
           ) : (
             <div className="text-center py-4 text-color-secondary">
-              No pending services
+              {t('No pending services')}
             </div>
           )}
         </Card>

@@ -11,15 +11,16 @@ import { InputText } from 'primereact/inputtext';
 import { billingApi, providerServicesApi } from '../../api/client';
 import { formatTND } from '../../utils/format';
 import { Service } from '../../types';
+import { t } from '../../i18n';
 
 type StatusFilter = 'all' | 'approved' | 'pending' | 'draft' | 'rejected';
 
 const STATUS_FILTERS: { key: StatusFilter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'approved', label: 'Approved' },
-  { key: 'pending', label: 'Pending' },
-  { key: 'draft', label: 'Draft' },
-  { key: 'rejected', label: 'Rejected' },
+  { key: 'all', label: t('All') },
+  { key: 'approved', label: t('Approved') },
+  { key: 'pending', label: t('Pending') },
+  { key: 'draft', label: t('Draft') },
+  { key: 'rejected', label: t('Rejected') },
 ];
 
 export default function ProviderServices() {
@@ -50,8 +51,8 @@ export default function ProviderServices() {
       console.error('Failed to load services', error);
       toast.current?.show({
         severity: 'error',
-        summary: 'Error',
-        detail: 'Failed to load services',
+        summary: t('Error'),
+        detail: t('Failed to load services'),
       });
     } finally {
       setLoading(false);
@@ -60,8 +61,8 @@ export default function ProviderServices() {
 
   const handleDelete = (service: Service) => {
     confirmDialog({
-      message: `Are you sure you want to delete "${service.name}"?`,
-      header: 'Delete Service',
+      message: t('Are you sure you want to delete "{{name}}"?', { name: service.name }),
+      header: t('Delete Service'),
       icon: 'pi pi-exclamation-triangle',
       acceptClassName: 'p-button-danger',
       accept: async () => {
@@ -70,14 +71,14 @@ export default function ProviderServices() {
           setServices(services.filter((s) => s.id !== service.id));
           toast.current?.show({
             severity: 'success',
-            summary: 'Deleted',
-            detail: 'Service deleted successfully',
+            summary: t('Deleted'),
+            detail: t('Service deleted successfully'),
           });
         } catch (error) {
           toast.current?.show({
             severity: 'error',
-            summary: 'Error',
-            detail: 'Failed to delete service',
+            summary: t('Error'),
+            detail: t('Failed to delete service'),
           });
         }
       },
@@ -91,14 +92,14 @@ export default function ProviderServices() {
       setServices(services.map((s) => (s.id === service.id ? { ...s, isActive: newIsActive } : s)));
       toast.current?.show({
         severity: 'success',
-        summary: 'Updated',
-        detail: `Service is now ${newIsActive ? 'active' : 'inactive'}`,
+        summary: t('Updated'),
+        detail: newIsActive ? t('Service is now active') : t('Service is now inactive'),
       });
     } catch (error) {
       toast.current?.show({
         severity: 'error',
-        summary: 'Error',
-        detail: 'Failed to update service',
+        summary: t('Error'),
+        detail: t('Failed to update service'),
       });
     }
   };
@@ -185,26 +186,26 @@ export default function ProviderServices() {
       {!rowData.isActive && (
         <span className="text-xs text-color-secondary">
           <i className="pi pi-eye-slash text-xs mr-1" />
-          Hidden
+          {t('Hidden')}
         </span>
       )}
       {rowData.status === 'rejected' && (
         <div className="service-rejection">
           <span className="service-rejection-reason">
             <i className="pi pi-info-circle" />
-            {rowData.rejectionReason || 'No reason given'}
+            {rowData.rejectionReason || t('No reason given')}
           </span>
           <button
             type="button"
             className="service-rejection-action"
             onClick={() => navigate(`/provider/services/${rowData.id}/edit`)}
           >
-            Fix &amp; resubmit
+            {t('Fix & resubmit')}
           </button>
         </div>
       )}
       {rowData.status === 'pending' && (
-        <span className="text-xs text-color-secondary">Awaiting review</span>
+        <span className="text-xs text-color-secondary">{t('Awaiting review')}</span>
       )}
     </div>
   );
@@ -223,25 +224,25 @@ export default function ProviderServices() {
         icon="pi pi-pencil"
         className="p-button-rounded p-button-text p-button-sm"
         onClick={() => navigate(`/provider/services/${rowData.id}/edit`)}
-        tooltip="Edit"
+        tooltip={t('Edit')}
         tooltipOptions={{ position: 'top' }}
-        aria-label="Edit"
+        aria-label={t('Edit')}
       />
       <Button
         icon={rowData.isActive ? 'pi pi-eye-slash' : 'pi pi-eye'}
         className="p-button-rounded p-button-text p-button-sm"
         onClick={() => handleToggleActive(rowData)}
-        tooltip={rowData.isActive ? 'Deactivate' : 'Activate'}
+        tooltip={rowData.isActive ? t('Deactivate') : t('Activate')}
         tooltipOptions={{ position: 'top' }}
-        aria-label={rowData.isActive ? 'Deactivate' : 'Activate'}
+        aria-label={rowData.isActive ? t('Deactivate') : t('Activate')}
       />
       <Button
         icon="pi pi-trash"
         className="p-button-rounded p-button-text p-button-danger p-button-sm"
         onClick={() => handleDelete(rowData)}
-        tooltip="Delete"
+        tooltip={t('Delete')}
         tooltipOptions={{ position: 'top' }}
-        aria-label="Delete"
+        aria-label={t('Delete')}
       />
     </div>
   );
@@ -273,13 +274,13 @@ export default function ProviderServices() {
   const pageHeader = (
     <div className="flex flex-column md:flex-row md:justify-content-between md:align-items-center gap-3 mb-4">
       <div>
-        <h2 className="text-3xl font-bold m-0 text-color">My Services</h2>
+        <h2 className="text-3xl font-bold m-0 text-color">{t('My Services')}</h2>
         <p className="text-color-secondary mt-2 mb-0">
-          Manage your listings, track their status, and keep customers coming back.
+          {t('Manage your listings, track their status, and keep customers coming back.')}
         </p>
       </div>
       <Link to="/provider/services/new">
-        <Button label="Add Service" icon="pi pi-plus" className="w-full md:w-auto" />
+        <Button label={t('Add Service')} icon="pi pi-plus" className="w-full md:w-auto" />
       </Link>
     </div>
   );
@@ -290,11 +291,20 @@ export default function ProviderServices() {
     <div className="billing-notice mb-3" role="status">
       <i className="pi pi-info-circle" aria-hidden="true" />
       <span>
-        You're using {planUsage!.services} of {planUsage!.maxServices} service
-        {planUsage!.maxServices! > 1 ? 's' : ''} on the {planUsage!.planName} plan.
+        {planUsage!.maxServices! > 1
+          ? t("You're using {{used}} of {{max}} services on the {{plan}} plan.", {
+              used: planUsage!.services,
+              max: planUsage!.maxServices,
+              plan: planUsage!.planName,
+            })
+          : t("You're using {{used}} of {{max}} service on the {{plan}} plan.", {
+              used: planUsage!.services,
+              max: planUsage!.maxServices,
+              plan: planUsage!.planName,
+            })}
       </span>
       <Link to="/provider/billing" className="font-semibold">
-        Upgrade to add more
+        {t('Upgrade to add more')}
       </Link>
     </div>
   );
@@ -305,7 +315,7 @@ export default function ProviderServices() {
         {pageHeader}
         <div className="grid mb-4">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="col-12 sm:col-6 lg:col-3">
+            <div key={i} className="col-6 lg:col-3">
               <Skeleton height="88px" borderRadius="12px" />
             </div>
           ))}
@@ -324,36 +334,36 @@ export default function ProviderServices() {
       {planBanner}
 
       <div className="grid mb-4">
-        <div className="col-12 sm:col-6 lg:col-3">
+        <div className="col-6 lg:col-3">
           <StatCard
-            label="Total Services"
+            label={t('Total Services')}
             value={stats.total}
             icon="pi pi-list"
             iconBg="#e0e7ff"
             iconColor="#4f46e5"
           />
         </div>
-        <div className="col-12 sm:col-6 lg:col-3">
+        <div className="col-6 lg:col-3">
           <StatCard
-            label="Active"
+            label={t('Active')}
             value={stats.active}
             icon="pi pi-check-circle"
             iconBg="#dcfce7"
             iconColor="#16a34a"
           />
         </div>
-        <div className="col-12 sm:col-6 lg:col-3">
+        <div className="col-6 lg:col-3">
           <StatCard
-            label="Pending Review"
+            label={t('Pending Review')}
             value={stats.pending}
             icon="pi pi-clock"
             iconBg="#fef3c7"
             iconColor="#d97706"
           />
         </div>
-        <div className="col-12 sm:col-6 lg:col-3">
+        <div className="col-6 lg:col-3">
           <StatCard
-            label="Avg Rating"
+            label={t('Avg Rating')}
             value={stats.avgRating > 0 ? `${stats.avgRating.toFixed(1)} ★` : '—'}
             icon="pi pi-star-fill"
             iconBg="#ffedd5"
@@ -371,12 +381,12 @@ export default function ProviderServices() {
             >
               <i className="pi pi-list text-4xl" style={{ color: 'var(--primary-color)' }} />
             </div>
-            <h3 className="text-2xl font-semibold mb-2">No services yet</h3>
+            <h3 className="text-2xl font-semibold mb-2">{t('No services yet')}</h3>
             <p className="text-color-secondary mb-4 max-w-30rem mx-auto">
-              Create your first service to start receiving bookings and grow your business.
+              {t('Create your first service to start receiving bookings and grow your business.')}
             </p>
             <Link to="/provider/services/new">
-              <Button label="Add Your First Service" icon="pi pi-plus" />
+              <Button label={t('Add Your First Service')} icon="pi pi-plus" />
             </Link>
           </div>
         </div>
@@ -402,7 +412,7 @@ export default function ProviderServices() {
                 <InputText
                   value={globalFilter}
                   onChange={(e) => setGlobalFilter(e.target.value)}
-                  placeholder="Search services..."
+                  placeholder={t('Search services...')}
                   className="w-full"
                 />
               </span>
@@ -413,28 +423,30 @@ export default function ProviderServices() {
             <DataTable
               value={filteredServices}
               className="services-table"
+              responsiveLayout="stack"
+              breakpoint="767.98px"
               paginator
               rows={10}
               rowsPerPageOptions={[10, 25, 50]}
               paginatorTemplate="CurrentPageReport PrevPageLink PageLinks NextPageLink RowsPerPageDropdown"
-              currentPageReportTemplate="Showing {first}–{last} of {totalRecords}"
+              currentPageReportTemplate={t('Showing {first}–{last} of {totalRecords}')}
               globalFilter={globalFilter}
               globalFilterFields={['name', 'category.name', 'location', 'status']}
               emptyMessage={
                 <div className="text-center py-4">
                   <i className="pi pi-inbox text-4xl text-color-secondary mb-3 block" />
-                  <p className="text-color-secondary m-0">No services match your filters.</p>
+                  <p className="text-color-secondary m-0">{t('No services match your filters.')}</p>
                 </div>
               }
               stripedRows={false}
               rowHover
             >
               <Column header="" body={imageTemplate} style={{ width: '90px' }} />
-              <Column field="name" header="Name" body={nameTemplate} sortable />
-              <Column field="category.name" header="Category" sortable />
-              <Column field="basePrice" header="Price" body={priceTemplate} sortable />
-              <Column field="status" header="Status" body={statusTemplate} sortable />
-              <Column field="avgRating" header="Rating" body={ratingTemplate} sortable />
+              <Column field="name" header={t('Name')} body={nameTemplate} sortable />
+              <Column field="category.name" header={t('Category')} sortable />
+              <Column field="basePrice" header={t('Price')} body={priceTemplate} sortable />
+              <Column field="status" header={t('Status')} body={statusTemplate} sortable />
+              <Column field="avgRating" header={t('Rating')} body={ratingTemplate} sortable />
               <Column
                 header=""
                 body={actionsTemplate}

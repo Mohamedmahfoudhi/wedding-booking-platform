@@ -11,6 +11,7 @@ import { BookingPaymentSummary, BookingStatus, Payment, RecordPaymentInput } fro
 import { formatDate, formatTND, toLocalDateString } from '../../utils/format';
 import { OFFLINE_METHOD_OPTIONS, paymentMethodLabel } from '../../utils/payments';
 import { apiErrorMessage } from '../../utils/bookingStatus';
+import { t } from '../../i18n';
 
 type Notify = (severity: 'success' | 'error', summary: string, detail?: string) => void;
 
@@ -59,7 +60,7 @@ export default function BookingPayments({
       setPayments(response.data.data?.payments || []);
       setSummary(response.data.data?.summary ?? null);
     } catch (error) {
-      notify('error', 'Error', apiErrorMessage(error, 'Failed to load payments'));
+      notify('error', t('Error'), apiErrorMessage(error, 'Failed to load payments'));
     } finally {
       setLoading(false);
     }
@@ -88,7 +89,7 @@ export default function BookingPayments({
 
   const save = async () => {
     if (!form || !form.amount || form.amount <= 0) {
-      notify('error', 'Amount required', 'Enter the amount received');
+      notify('error', t('Amount required'), t('Enter the amount received'));
       return;
     }
     setSaving(true);
@@ -100,12 +101,12 @@ export default function BookingPayments({
         reference: form.reference.trim() || undefined,
         note: form.note.trim() || undefined,
       });
-      notify('success', 'Payment recorded', `${formatTND(form.amount)} added`);
+      notify('success', t('Payment recorded'), t('{{amount}} added', { amount: formatTND(form.amount) }));
       setForm(null);
       applySummary(response.data.data.summary);
       load();
     } catch (error) {
-      notify('error', 'Could not record payment', apiErrorMessage(error, 'Failed to record payment'));
+      notify('error', t('Could not record payment'), apiErrorMessage(error, 'Failed to record payment'));
     } finally {
       setSaving(false);
     }
@@ -113,24 +114,27 @@ export default function BookingPayments({
 
   const remove = (payment: Payment) =>
     confirmDialog({
-      header: 'Remove payment',
-      message: `Remove the ${paymentMethodLabel(payment.method).toLowerCase()} payment of ${formatTND(payment.amount)}? Use this only for an entry recorded by mistake.`,
+      header: t('Remove payment'),
+      message: t('Remove the {{method}} payment of {{amount}}? Use this only for an entry recorded by mistake.', {
+        method: paymentMethodLabel(payment.method).toLowerCase(),
+        amount: formatTND(payment.amount),
+      }),
       icon: 'pi pi-exclamation-triangle',
       acceptClassName: 'p-button-danger',
       accept: async () => {
         try {
           const response = await providerBookingsApi.removePayment(bookingId, payment.id);
-          notify('success', 'Payment removed');
+          notify('success', t('Payment removed'));
           applySummary(response.data.data.summary);
           load();
         } catch (error) {
-          notify('error', 'Error', apiErrorMessage(error, 'Failed to remove payment'));
+          notify('error', t('Error'), apiErrorMessage(error, 'Failed to remove payment'));
         }
       },
     });
 
   if (loading && !summary) {
-    return <p className="text-color-secondary text-sm m-0">Loading payments…</p>;
+    return <p className="text-color-secondary text-sm m-0">{t('Loading payments…')}</p>;
   }
   if (!summary) return null;
 
@@ -143,17 +147,22 @@ export default function BookingPayments({
     <div className="booking-payments">
       <div className="booking-payments-totals">
         <div>
-          <span className="booking-payments-label">Paid</span>
+          <span className="booking-payments-label">{t('Paid')}</span>
           <strong>{formatTND(summary.amountPaid)}</strong>
         </div>
         <div>
-          <span className="booking-payments-label">Balance due</span>
-          <strong className={summary.balanceDue > 0 ? 'text-orange-600' : 'text-green-600'}>
-            {summary.fullyPaid ? 'Paid in full' : formatTND(summary.balanceDue)}
-          </strong>
+          <span className="booking-payments-label">{t('Balance due')}</span>
+          {bookingStatus === BookingStatus.CANCELLED ? (
+            // A cancelled booking owes nothing more; keep any payments listed for refunds.
+            <strong className="text-color-secondary">{t('Not due')}</strong>
+          ) : (
+            <strong className={summary.balanceDue > 0 ? 'text-orange-600' : 'text-green-600'}>
+              {summary.fullyPaid ? t('Paid in full') : formatTND(summary.balanceDue)}
+            </strong>
+          )}
         </div>
         <div>
-          <span className="booking-payments-label">Total</span>
+          <span className="booking-payments-label">{t('Total')}</span>
           <strong>{formatTND(summary.total)}</strong>
         </div>
       </div>
@@ -161,12 +170,14 @@ export default function BookingPayments({
         value={percent}
         showValue={false}
         style={{ height: 6 }}
-        aria-label={`${Math.round(percent)}% paid`}
+        aria-label={t('{{percent}}% paid', { percent: Math.round(percent) })}
       />
       {depositLeft > 0 && bookingStatus !== BookingStatus.CANCELLED && (
         <p className="booking-payments-hint">
-          <i className="pi pi-info-circle" aria-hidden="true" /> Deposit of{' '}
-          {formatTND(summary.depositAmount)} not yet covered ({formatTND(depositLeft)} to go).
+          <i className="pi pi-info-circle" aria-hidden="true" /> {t('Deposit of {{deposit}} not yet covered ({{left}} to go).', {
+            deposit: formatTND(summary.depositAmount),
+            left: formatTND(depositLeft),
+          })}
         </p>
       )}
 
@@ -191,8 +202,8 @@ export default function BookingPayments({
                     target="_blank"
                     rel="noreferrer"
                     className="p-button p-button-text p-button-rounded p-button-icon-only"
-                    aria-label="Print receipt"
-                    title="Print receipt"
+                    aria-label={t('Print receipt')}
+                    title={t('Print receipt')}
                   >
                     <i className="pi pi-print" aria-hidden="true" />
                   </a>
@@ -200,8 +211,8 @@ export default function BookingPayments({
                     <Button
                       icon="pi pi-trash"
                       className="p-button-text p-button-rounded p-button-danger"
-                      aria-label="Remove payment"
-                      tooltip="Remove (recorded by mistake)"
+                      aria-label={t('Remove payment')}
+                      tooltip={t('Remove (recorded by mistake)')}
                       tooltipOptions={{ position: 'left' }}
                       onClick={() => remove(payment)}
                     />
@@ -217,7 +228,7 @@ export default function BookingPayments({
         <div className="booking-payments-form">
           <div className="grid formgrid m-0">
             <div className="col-12 sm:col-6 field">
-              <label htmlFor="pay-amount" className="services-form-label">Amount (TND) *</label>
+              <label htmlFor="pay-amount" className="services-form-label">{t('Amount (TND) *')}</label>
               <InputNumber
                 inputId="pay-amount"
                 value={form.amount}
@@ -231,7 +242,7 @@ export default function BookingPayments({
               />
             </div>
             <div className="col-12 sm:col-6 field">
-              <label htmlFor="pay-method" className="services-form-label">Method *</label>
+              <label htmlFor="pay-method" className="services-form-label">{t('Method *')}</label>
               <Dropdown
                 inputId="pay-method"
                 value={form.method}
@@ -241,7 +252,7 @@ export default function BookingPayments({
               />
             </div>
             <div className="col-12 sm:col-6 field">
-              <label htmlFor="pay-date" className="services-form-label">Received on</label>
+              <label htmlFor="pay-date" className="services-form-label">{t('Received on')}</label>
               <Calendar
                 inputId="pay-date"
                 value={form.paidAt}
@@ -253,18 +264,18 @@ export default function BookingPayments({
               />
             </div>
             <div className="col-12 sm:col-6 field">
-              <label htmlFor="pay-ref" className="services-form-label">Reference</label>
+              <label htmlFor="pay-ref" className="services-form-label">{t('Reference')}</label>
               <InputText
                 id="pay-ref"
                 value={form.reference}
                 onChange={(e) => setForm((f) => (f ? { ...f, reference: e.target.value } : f))}
-                placeholder={form.method === 'cheque' ? 'Cheque number' : form.method === 'bank_transfer' ? 'Transfer reference' : 'Receipt number'}
+                placeholder={form.method === 'cheque' ? t('Cheque number') : form.method === 'bank_transfer' ? t('Transfer reference') : t('Receipt number')}
                 className="w-full"
                 maxLength={100}
               />
             </div>
             <div className="col-12 field">
-              <label htmlFor="pay-note" className="services-form-label">Note</label>
+              <label htmlFor="pay-note" className="services-form-label">{t('Note')}</label>
               <InputText
                 id="pay-note"
                 value={form.note}
@@ -275,14 +286,14 @@ export default function BookingPayments({
             </div>
           </div>
           <div className="flex justify-content-end gap-2">
-            <Button label="Cancel" className="p-button-text" onClick={() => setForm(null)} />
-            <Button label="Save payment" icon="pi pi-check" onClick={save} loading={saving} />
+            <Button label={t('Cancel')} className="p-button-text" onClick={() => setForm(null)} />
+            <Button label={t('Save payment')} icon="pi pi-check" onClick={save} loading={saving} />
           </div>
         </div>
       ) : (
         canRecord && (
           <Button
-            label="Record a payment"
+            label={t('Record a payment')}
             icon="pi pi-plus"
             className="p-button-outlined p-button-sm align-self-start"
             onClick={openForm}

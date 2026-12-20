@@ -80,7 +80,7 @@ export default function ClientDashboard() {
         <div className="container py-4 dashboard-content">
           <div className="grid mb-4">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="col-12 md:col-6 lg:col-3">
+              <div key={i} className="col-6 lg:col-3">
                 <div className="dashboard-stat">
                   <Skeleton shape="circle" size="48px" />
                   <div style={{ flex: 1 }}>
@@ -125,7 +125,7 @@ export default function ClientDashboard() {
       <div className="container py-4 dashboard-content">
         {/* Quick Stats */}
         <div className="grid mb-4">
-          <div className="col-12 md:col-6 lg:col-3">
+          <div className="col-6 lg:col-3">
             <div className="dashboard-stat">
               <div className="dashboard-stat-icon dashboard-stat-icon--blue">
                 <i className="pi pi-calendar" />
@@ -136,7 +136,7 @@ export default function ClientDashboard() {
               </div>
             </div>
           </div>
-          <div className="col-12 md:col-6 lg:col-3">
+          <div className="col-6 lg:col-3">
             <div className="dashboard-stat">
               <div className="dashboard-stat-icon dashboard-stat-icon--amber">
                 <i className="pi pi-clock" />
@@ -147,7 +147,7 @@ export default function ClientDashboard() {
               </div>
             </div>
           </div>
-          <div className="col-12 md:col-6 lg:col-3">
+          <div className="col-6 lg:col-3">
             <div className="dashboard-stat">
               <div className="dashboard-stat-icon dashboard-stat-icon--pink">
                 <i className="pi pi-heart" />
@@ -158,7 +158,7 @@ export default function ClientDashboard() {
               </div>
             </div>
           </div>
-          <div className="col-12 md:col-6 lg:col-3">
+          <div className="col-6 lg:col-3">
             <div className="dashboard-stat">
               <div className="dashboard-stat-icon dashboard-stat-icon--green">
                 <i className="pi pi-check-circle" />
@@ -183,7 +183,7 @@ export default function ClientDashboard() {
               </div>
 
               {recentBookings.length > 0 ? (
-                <DataTable value={recentBookings} responsiveLayout="scroll">
+                <DataTable value={recentBookings} responsiveLayout="stack" breakpoint="767.98px">
                   <Column field="service.name" header={t('Service')} body={serviceTemplate} />
                   <Column field="eventDate" header={t('Date')} body={dateTemplate} />
                   <Column field="status" header={t('Status')} body={statusTemplate} />
@@ -254,7 +254,7 @@ export default function ClientDashboard() {
 
             <div className="grid">
               {favorites.slice(0, 4).map((service) => (
-                <div key={service.id} className="col-12 md:col-6 lg:col-3">
+                <div key={service.id} className="col-6 lg:col-3">
                   <Link to={`/services/${service.id}`} className="dashboard-favorite">
                     <div
                       className="dashboard-favorite-image"
