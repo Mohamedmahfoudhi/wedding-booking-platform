@@ -49,12 +49,12 @@ export default function ClientLayout() {
       {/* Header */}
       <header className="surface-card shadow-1 sticky top-0 z-5">
         <div className="container flex align-items-center justify-content-between py-3">
-          <Link to="/" className="flex align-items-center gap-2 no-underline">
-            <i className="pi pi-heart-fill text-primary text-2xl"></i>
-            <span className="text-xl font-bold text-primary">{t('WeddingBook')}</span>
+          <Link to="/" className="flex align-items-center gap-2 no-underline" aria-label={t('WeddingBook')}>
+            <i className="pi pi-heart-fill text-primary text-2xl" aria-hidden="true"></i>
+            <span className="client-brand-text text-xl font-bold text-primary">{t('WeddingBook')}</span>
           </Link>
 
-          <nav className="hidden lg:flex gap-2">
+          <nav className="client-nav hidden lg:flex gap-1">
             {navItems.map((item) => (
               <Link
                 key={item.path}
@@ -65,13 +65,13 @@ export default function ClientLayout() {
                     : 'text-color-secondary hover:text-primary'
                 }`}
               >
-                <i className={item.icon} />
+                <i className={item.icon} aria-hidden="true" />
                 <span>{item.label}</span>
               </Link>
             ))}
           </nav>
 
-          <div className="flex align-items-center gap-2">
+          <div className="client-header-actions flex align-items-center gap-2">
             <NotificationBell role={user?.role} />
             <LanguageSwitcher />
             <button
@@ -85,7 +85,7 @@ export default function ClientLayout() {
                 {user?.firstName?.charAt(0) || 'U'}
               </span>
               <span className="font-medium hidden md:inline">{user?.firstName}</span>
-              <i className="pi pi-chevron-down text-sm" aria-hidden="true"></i>
+              <i className="client-user-chevron pi pi-chevron-down text-sm" aria-hidden="true"></i>
             </button>
             <Menu model={userMenuItems} popup ref={menuRef} />
           </div>

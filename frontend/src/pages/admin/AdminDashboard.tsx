@@ -155,7 +155,7 @@ export default function AdminDashboard() {
             </div>
             <div>
               <p className="dashboard-stat-label" title={stat.hint}>{stat.label}</p>
-              <p className="dashboard-stat-value">{stat.value}</p>
+              <p className={`dashboard-stat-value ${stat.value.length > 7 ? 'dashboard-stat-value--long' : ''}`}>{stat.value}</p>
             </div>
           </div>
         </div>

@@ -5620,7 +5620,8 @@ a:hover {
 /* Provider dashboard: action inbox */
 .inbox-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  /* min(): on phones narrower than 18rem + page padding, one column that fits the screen */
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
   gap: 0.75rem;
 }
 
@@ -6500,4 +6501,66 @@ header .p-button {
 [dir='rtl'] .p-button .p-button-icon-right {
   margin-left: 0;
   margin-right: 0.5rem;
+}
+
+/* Couple header: French/Arabic labels are long; keep each link on one line and drop icons when space is short */
+.client-nav a {
+  white-space: nowrap;
+}
+
+@media (max-width: 1399.98px) {
+  .client-nav .pi {
+    display: none;
+  }
+}
+
+/* Long figures (e.g. "310 529 DT") in narrow stat cards */
+.dashboard-stat-value--long {
+  font-size: 1.15rem;
+}
+
+.dashboard-stat > div:last-child {
+  min-width: 0;
+}
+
+/* Toasts are 25rem wide by default: on a phone they ran 20px past the screen edge */
+.p-toast {
+  max-width: calc(100vw - 40px);
+}
+
+/* Arabic layout: vendor and service names are often French. Shortened with "…", they lost
+   their beginning ("…nimation de soirée"). Let each text's own script set its direction. */
+[dir='rtl'] :is(.truncate, .calendar-block-service-name, .calendar-booking-name,
+  .calendar-booking-service, .calendar-upcoming-name, .block-dialog-range-item strong,
+  .booking-service-name, .booking-service-meta, .booking-dialog-hero-title,
+  .conversation-name, .conversation-preview, .inbox-row-main span) {
+  unicode-bidi: plaintext;
+  text-align: right;
+}
+
+/* Couple header on small phones: logo, bell, language and account did not fit side by side
+   below ~370px and made the whole page scroll sideways */
+@media (max-width: 399.98px) {
+  .client-header-actions {
+    gap: 0.25rem !important;
+  }
+  .client-user-chevron {
+    display: none;
+  }
+}
+
+@media (max-width: 379.98px) {
+  .client-brand-text {
+    display: none;
+  }
+}
+
+/* Vendor dashboard rows on small phones: the right-hand detail ("waiting 2 days", "2 985 DT due")
+   never wrapped and squeezed the client name to one word per line */
+@media (max-width: 399.98px) {
+  .inbox-row-aside {
+    white-space: normal;
+    text-align: end;
+    max-width: 45%;
+  }
 }
