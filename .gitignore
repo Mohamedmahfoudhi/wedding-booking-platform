@@ -12,3 +12,6 @@ dist/
 
 # OS and editor clutter
 .DS_Store
+
+# Local database backups
+backups/

@@ -233,7 +233,7 @@ export default function ProviderBilling() {
                   </div>
                   <p className="billing-plan-price">
                     {formatTND(price)}
-                    <small> / month</small>
+                    <small> {t('/ month')}</small>
                   </p>
                   {p.description && <p className="text-color-secondary text-sm mt-0">{p.description}</p>}
                   <ul className="billing-plan-features">

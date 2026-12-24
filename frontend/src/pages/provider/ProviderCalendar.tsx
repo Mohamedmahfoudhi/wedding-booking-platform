@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Button } from 'primereact/button';
 import { Calendar } from 'primereact/calendar';
+import { toLocalDateString } from '../../utils/format';
 import { Dialog } from 'primereact/dialog';
 import { Dropdown } from 'primereact/dropdown';
 import { Toast } from 'primereact/toast';
@@ -72,8 +73,10 @@ export default function ProviderCalendar() {
     try {
       const startDate = new Date(selectedMonth.getFullYear(), selectedMonth.getMonth(), 1);
       const endDate = new Date(selectedMonth.getFullYear(), selectedMonth.getMonth() + 1, 0);
-      const startIso = startDate.toISOString();
-      const endIso = endDate.toISOString();
+      // Plain calendar dates: toISOString() would shift local midnight to the previous
+      // UTC day east of Greenwich and drop the month's last day.
+      const startIso = toLocalDateString(startDate);
+      const endIso = toLocalDateString(endDate);
 
       // One request for the whole month: bookings and blocked dates of all services.
       const response = await availabilityApi.getProviderCalendar(startIso, endIso);
